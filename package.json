@@ -26,11 +26,11 @@
   },
   "scripts": {
     "are-types-wrong": "pnpm -r --stream --filter=\"{packages/multiple-select-vanilla/**}\" are-types-wrong",
-    "clean": "remove --glob **/dist --glob **/tsconfig.tsbuildinfo --stat",
+    "clean": "remove --glob '**/dist' --glob '**/tsconfig.tsbuildinfo' --stat",
     "build": "pnpm clean && pnpm biome:lint:write && pnpm biome:format:write && pnpm -r --stream build",
     "build:demo": "pnpm -r --stream --filter=\"{packages/demo/**}\" build",
     "build:lib": "pnpm -r --stream --filter=\"{packages/multiple-select-vanilla/**}\" build",
-    "dev": "pnpm -r dev:init && run-p dev:watch build:watch --npm-path pnpm",
+    "dev": "pnpm -r dev:init && pnpm dev:watch",
     "dev:watch": "pnpm -r --parallel --stream dev",
     "build:watch": "lerna watch --no-bail --file-delimiter=\",\" --glob=\"src/**/*.{ts,scss}\" -- node ../../scripts/rebuild-changed-package.mjs",
     "dev:demo": "pnpm -r --stream --filter=\"{packages/demo/**}\" dev",
@@ -64,7 +64,6 @@
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "conventional-changelog-conventionalcommits": "^10.4.1",
-    "npm-run-all2": "^9.1.0",
     "remove-glob": "catalog:",
     "typescript": "catalog:"
   },

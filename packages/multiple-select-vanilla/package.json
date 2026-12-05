@@ -61,6 +61,7 @@
     "clean": "remove dist",
     "build": "pnpm build:all && pnpm build:types:prod && pnpm sass:build && pnpm sass:copy",
     "dev:init": "pnpm sass:build && pnpm sass:copy && pnpm build:all && pnpm build:types:prod",
+    "dev": "pnpm --dir ../.. build:watch",
     "build:all": "node build-prod.mjs",
     "build:watch": "NODE_ENV=development node build-watch.mjs",
     "build:esm": "esbuild src/index.ts --bundle --minify --format=esm --target=es2022 --sourcemap --sources-content=false --outfile=dist/index.js",
