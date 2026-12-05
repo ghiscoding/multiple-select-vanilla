@@ -6,9 +6,6 @@ settings:
 
 catalogs:
   default:
-    cross-env:
-      specifier: ^10.1.0
-      version: 10.1.0
     native-copyfiles:
       specifier: ^2.1.1
       version: 2.1.1
@@ -54,9 +51,6 @@ importers:
       conventional-changelog-conventionalcommits:
         specifier: ^10.4.1
         version: 10.4.1
-      cross-env:
-        specifier: 'catalog:'
-        version: 10.1.0
       npm-run-all2:
         specifier: ^9.0.4
         version: 9.0.4
@@ -104,9 +98,6 @@ importers:
       autoprefixer:
         specifier: ^10.6.2
         version: 10.6.2(postcss@8.5.32)
-      cross-env:
-        specifier: 'catalog:'
-        version: 10.1.0
       cssnano:
         specifier: ^9.9.0
         version: 9.9.0(postcss@8.5.32)
@@ -244,9 +235,6 @@ packages:
   '@csstools/css-tokenizer@4.0.2':
     resolution: {integrity: sha512-OoKoR0f76dCY666JlcbhmVTs2drYj1GUXZTYTcbUgJjh9Nv41aFfZ21bPQTERm5+L5cBDo466NltB2lplS5GBw==}
     engines: {node: '>=20.19.0'}
-
-  '@epic-web/invariant@1.0.0':
-    resolution: {integrity: sha512-lrTPqgvfFQtR/eY/qkIzp98OGdNJu0m5ji3q/nJI8v3SXkRKEnWiOxMmbvcSoAIzv/cGiuvRy57k4suKQSAdwA==}
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -1175,11 +1163,6 @@ packages:
   conventional-recommended-bump@12.1.1:
     resolution: {integrity: sha512-73tca4vG9rlrB/+DkjtJPVaSJRpValcqI5obhAEcepaKC4MLcubxWJCS9lf12F8hFMuAyX1Ji1AGYIisGroqAw==}
     engines: {node: '>=22'}
-    hasBin: true
-
-  cross-env@10.1.0:
-    resolution: {integrity: sha512-GsYosgnACZTADcmEyJctkJIoqAhHjttw7RsFrVoJNXbsWWqaq6Ym+7kZjq6mS45O0jij6vtiReppKQEtqWy6Dw==}
-    engines: {node: '>=20'}
     hasBin: true
 
   cross-spawn@7.0.6:
@@ -2173,8 +2156,6 @@ snapshots:
 
   '@csstools/css-tokenizer@4.0.2': {}
 
-  '@epic-web/invariant@1.0.0': {}
-
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
 
@@ -3013,11 +2994,6 @@ snapshots:
       conventional-changelog-preset-loader: 6.0.1
       conventional-commits-filter: 6.0.1
       conventional-commits-parser: 7.1.4
-
-  cross-env@10.1.0:
-    dependencies:
-      '@epic-web/invariant': 1.0.0
-      cross-spawn: 7.0.6
 
   cross-spawn@7.0.6:
     dependencies:
