@@ -20,14 +20,14 @@
   },
   "dependencies": {
     "@popperjs/core": "^2.11.8",
-    "bootstrap": "^5.3.8",
-    "dompurify": "^3.4.17",
+    "bootstrap": "^5.3.9",
+    "dompurify": "^3.5.1",
     "font-awesome": "^4.7.0",
     "multiple-select-vanilla": "workspace:*"
   },
   "devDependencies": {
     "sass": "catalog:",
     "typescript": "catalog:",
-    "vite": "^8.3.6"
+    "vite": "^8.4.1"
   }
 }
