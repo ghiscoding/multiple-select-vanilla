@@ -9,6 +9,93 @@ afterEach(() => {
 });
 
 describe('multiple select', () => {
+  it('keeps search listeners and replaces option listeners when filtering', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const onFilter = vi.fn();
+    const onClose = vi.fn();
+    const onClick = vi.fn();
+    const instance = multipleSelect('select', {
+      data: ['Alpha', 'Beta'],
+      filter: true,
+      onFilter,
+      onClose,
+      onClick,
+    }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const search = drop.querySelector<HTMLInputElement>('.ms-search input')!;
+    const oldOption = drop.querySelector<HTMLInputElement>('li input')!;
+    const addListener = vi.spyOn(search, 'addEventListener');
+    const removeListener = vi.spyOn(search, 'removeEventListener');
+    try {
+      for (const query of ['be', 'bet']) {
+        search.value = query;
+        search.dispatchEvent(new KeyboardEvent('keyup'));
+      }
+      expect(onFilter.mock.calls).toEqual([['be'], ['bet']]);
+      expect(addListener).not.toHaveBeenCalled();
+      expect(removeListener).not.toHaveBeenCalled();
+
+      oldOption.click();
+      expect(onClick).not.toHaveBeenCalled();
+      drop.querySelector<HTMLInputElement>('li input')!.click();
+      expect(onClick).toHaveBeenCalledOnce();
+      expect(instance.getSelects()).toEqual(['Beta']);
+
+      search.dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab', shiftKey: true }));
+      expect(onClose).toHaveBeenCalledExactlyOnceWith('key.shift+tab');
+    } finally {
+      addListener.mockRestore();
+      removeListener.mockRestore();
+      instance.destroy();
+    }
+  });
+
+  it('moves the infinite scroll listener when setData replaces the list', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const instance = multipleSelect('select', { data: ['Alpha'], infiniteScroll: true }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const oldList = drop.querySelector('ul')!;
+    const removeListener = vi.spyOn(oldList, 'removeEventListener');
+    instance.setData(['Beta']);
+    const newList = drop.querySelector('ul')!;
+    expect(newList).not.toBe(oldList);
+    expect(removeListener).toHaveBeenCalledWith('scroll', expect.any(Function), false);
+    const removeReplacementListener = vi.spyOn(newList, 'removeEventListener');
+    instance.destroy();
+    expect(removeReplacementListener).toHaveBeenCalledWith('scroll', expect.any(Function), false);
+  });
+
+  it('clears the search and accepts filtered results after rebuilding the options', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const onFilterClear = vi.fn();
+    const onClose = vi.fn();
+    const instance = multipleSelect('select', {
+      data: ['Alpha', 'Beta'],
+      filter: true,
+      showSearchClear: true,
+      filterAcceptOnEnter: true,
+      onFilterClear,
+      onClose,
+    }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const search = drop.querySelector<HTMLInputElement>('.ms-search input')!;
+    const selectAll = drop.querySelector<HTMLElement>('.ms-select-all')!;
+    selectAll.scrollIntoView = vi.fn();
+    search.value = 'missing';
+    search.dispatchEvent(new KeyboardEvent('keyup'));
+    drop.querySelector<HTMLElement>('.ms-search .ms-icon-close')!.click();
+    expect(search.value).toBe('');
+    expect(drop.querySelectorAll('li[data-key]')).toHaveLength(2);
+    expect(onFilterClear).toHaveBeenCalledOnce();
+
+    search.value = 'bet';
+    search.dispatchEvent(new KeyboardEvent('keyup'));
+    search.dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter' }));
+    expect(instance.getSelects()).toEqual(['Beta']);
+    expect(onClose).toHaveBeenCalledExactlyOnceWith('key.enter');
+    instance.destroy();
+  });
+
   it('returns values for a large selected group and formats its text', () => {
     document.body.innerHTML = '<select multiple></select>';
     const instance = multipleSelect('select', { data: [] }) as MultipleSelectInstance;
