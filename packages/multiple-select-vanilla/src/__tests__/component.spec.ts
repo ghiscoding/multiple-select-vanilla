@@ -8,6 +8,23 @@ afterEach(() => {
 });
 
 describe('multiple select', () => {
+  it('returns values for a large selected group and formats its text', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const instance = multipleSelect('select', { data: [] }) as MultipleSelectInstance;
+    const children = Array.from({ length: 150000 }, (_, i) => ({ text: `Item ${i}`, value: i, selected: true }));
+    // Data remains mutable after initialization, including optgroup children.
+    instance.setData([{ type: 'optgroup', label: 'Large', children: children.slice(0, 1) }]);
+    const group = (instance.getData() as any[])[0];
+    group.children = children;
+    const values = instance.getSelects();
+    expect(values).toHaveLength(150000);
+    expect(values[0]).toBe(0);
+    expect(values[149999]).toBe(149999);
+    group.children = children.slice(0, 2);
+    expect(instance.getSelects('text')).toEqual(['[Large: Item 0, Item 1]']);
+    instance.destroy();
+  });
+
   it('synchronizes selections and emits native and callback events', () => {
     document.body.innerHTML = '<select multiple><option value="a">Alpha</option><option value="b">Beta</option></select>';
     const select = document.querySelector('select')!;

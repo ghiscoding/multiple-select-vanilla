@@ -1771,18 +1771,11 @@ export class MultipleSelectInstance {
         }
 
         if (type === 'value' || this.options.single) {
-          values.push(
-            ...selectedChildren.map(child => {
-              return type === 'value' ? child._value || child[type] : child[type];
-            }),
-          );
+          for (const child of selectedChildren) {
+            values.push(type === 'value' ? child._value || child[type] : child[type]);
+          }
         } else {
-          const value = [];
-          value.push('[');
-          value.push(row.label);
-          value.push(`: ${selectedChildren.map(child => child[type]).join(', ')}`);
-          value.push(']');
-          values.push(value.join(''));
+          values.push(['[', row.label, `: ${selectedChildren.map(child => child[type]).join(', ')}`, ']'].join(''));
         }
       } else if (row.selected) {
         values.push(type === 'value' ? row._value || row[type] : row[type]);
