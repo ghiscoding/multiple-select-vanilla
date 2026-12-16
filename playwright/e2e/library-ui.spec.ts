@@ -135,6 +135,32 @@ test('virtual setData, refresh, and filtering retain the active list and scroll 
   expect(result).toEqual({ initial: 'New 0', filtered: 'New 999', last: 'New 999', checked: true, restored: true });
 });
 
+test('plain option labels skip HTML decoding and special characters retain textarea semantics', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const { multipleSelect } = (window as any).auditLibrary;
+    const select = document.createElement('select');
+    select.multiple = true;
+    document.body.append(select);
+    const labels = ['Español 🦄 >', 0, 'A &amp; B', '&#55358;&#56708;', '<b>Literal</b>', 'A\r\nB', 'A\0B'];
+    const original = document.createElement;
+    let textareas = 0;
+    document.createElement = ((tag: string, ...args: any[]) => {
+      if (tag === 'textarea') {
+        textareas++;
+      }
+      return original.call(document, tag, ...args);
+    }) as typeof document.createElement;
+    try {
+      const instance = multipleSelect(select, { data: labels });
+      const text = Array.from(instance.getDropElement().querySelectorAll('li[data-key] label > span'), span => (span as Element).textContent);
+      return { text, textareas };
+    } finally {
+      document.createElement = original;
+    }
+  });
+  expect(result).toEqual({ text: ['Español 🦄 >', '0', 'A & B', '🦄', '<b>Literal</b>', 'A\nB', 'AB'], textareas: 5 });
+});
+
 test('cached text rows reflect mutable labels and selection without decoding the entire list again', async ({ page }) => {
   const result = await page.evaluate(() => {
     const { multipleSelect } = (window as any).auditLibrary;

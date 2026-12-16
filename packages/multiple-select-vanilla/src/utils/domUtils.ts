@@ -246,14 +246,19 @@ export function findParent(elm: HTMLElement, selector: string) {
  * @return {String}
  */
 export function htmlDecode(input?: string | boolean | number): string {
-  if (isDefined(input)) {
-    // 1. decode html entities (e.g. `&#39;` => single quote)
-    // 2. use textarea to decode the rest (e.g. html tags and symbols, `&lt;div&gt;` => `<div>`)
-    const txt = document.createElement('textarea');
-    txt.innerHTML = input.toString().replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(dec));
-    return txt.value;
+  if (!isDefined(input)) {
+    return '';
   }
-  return '';
+
+  const text = input.toString();
+  // The textarea parser can decode entities, interpret markup, and normalize line breaks or null characters.
+  if (!/[&<\r\n]/.test(text) && !text.includes('\0')) {
+    return text;
+  }
+
+  const txt = document.createElement('textarea');
+  txt.innerHTML = text.replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(dec));
+  return txt.value;
 }
 
 export function insertAfter(referenceNode: HTMLElement, newNode: HTMLElement) {
