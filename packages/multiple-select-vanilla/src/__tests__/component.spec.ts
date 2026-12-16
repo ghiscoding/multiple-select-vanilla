@@ -9,6 +9,51 @@ afterEach(() => {
 });
 
 describe('multiple select', () => {
+  it('keeps the configured dropdown width while lazy data is loading without a list', async () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const lazyData = vi.fn();
+    const instance = multipleSelect('select', { width: 160, autoAdjustDropWidthByTextSize: true, lazyData }) as MultipleSelectInstance;
+    try {
+      await instance.open(null);
+      const drop = instance.getDropElement()!;
+      expect(lazyData).toHaveBeenCalledOnce();
+      expect(drop.querySelector('ul')).toBeNull();
+      expect(drop.querySelector('.ms-loading')).not.toBeNull();
+      expect(drop.style.width).toBe('160px');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('ignores text in rows without an option label when sizing the dropdown', async () => {
+    document.body.innerHTML = '<select></select>';
+    const instance = multipleSelect('select', {
+      data: ['Option'],
+      width: 40,
+      autoAdjustDropWidthByTextSize: true,
+    }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const list = drop.querySelector('ul')!;
+    const option = list.querySelector<HTMLLIElement>('li[data-key]')!;
+    option.scrollIntoView = vi.fn();
+    list.style.paddingLeft = '0px';
+    Object.defineProperty(option.querySelector('label span'), 'offsetWidth', { value: 90 });
+
+    const notice = document.createElement('li');
+    const text = document.createElement('span');
+    text.textContent = 'Status message';
+    Object.defineProperty(text, 'offsetWidth', { value: 500 });
+    notice.append(text);
+    list.append(notice);
+
+    try {
+      await instance.open(null);
+      expect(drop.style.width).toBe('90px');
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it.each([
     { selectAllWidth: 90, expected: '170px' },
     { selectAllWidth: 180, expected: '180px' },
