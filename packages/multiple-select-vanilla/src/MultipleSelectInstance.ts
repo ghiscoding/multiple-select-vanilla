@@ -2117,75 +2117,51 @@ export class MultipleSelectInstance {
   }
 
   protected adjustDropWidthByText() {
-    if (this.dropElm) {
-      const parentWidth = this.parentElm.scrollWidth;
+    const dropElm = this.dropElm;
+    const list = dropElm?.querySelector('ul');
+    if (!dropElm || !list) {
+      return;
+    }
 
-      // keep the dropWidth/width as reference, if our new calculated width is below then we will re-adjust (else do nothing)
-      let selectParentWidth: number | string = parentWidth;
-      if (this.options.dropWidth || this.options.width) {
-        selectParentWidth = this.options.dropWidth || this.options.width || 0;
+    const referenceWidth = this.options.dropWidth || this.options.width || this.parentElm.scrollWidth;
+    const selectAllWidth = dropElm.querySelector<HTMLSpanElement>('.ms-select-all span')?.clientWidth ?? 0;
+    const scrollbarWidth = list.scrollHeight > list.clientHeight ? this.getScrollbarWidth() : 0;
+
+    let widestLabel = 0;
+    let padding = getComputedSize(list, 'paddingLeft') * 2;
+    let measuredPadding = false;
+    list.querySelectorAll('li').forEach(row => {
+      const span = row.querySelector('span');
+      if (!span?.textContent) {
+        return;
+      }
+      const label = row.querySelector('label');
+      if (!label) {
+        return;
       }
 
-      // calculate the "Select All" element width, this text is configurable which is why we recalculate every time
-      const selectAllSpanElm = this.dropElm.querySelector<HTMLSpanElement>('.ms-select-all span');
-      const dropUlElm = this.dropElm.querySelector<HTMLUListElement>('ul');
-
-      if (dropUlElm) {
-        let contentWidth = 0;
-        let allPaddingSizes = 0; // calculate all possible ul>li>label paddings
-        const selectAllElmWidth = (selectAllSpanElm?.clientWidth ?? 0) + allPaddingSizes;
-        const hasScrollbar = dropUlElm.scrollHeight > dropUlElm.clientHeight;
-        const scrollbarWidth = hasScrollbar ? this.getScrollbarWidth() : 0;
-
-        // 1. find first item that has text value and measure all paddings
-        allPaddingSizes += getComputedSize(dropUlElm, 'paddingLeft') * 2;
-
-        let foundFilledItem = false;
-        for (const liElm of Array.from(dropUlElm.querySelectorAll<HTMLLIElement>('li'))) {
-          const labelElm = liElm.querySelector<HTMLLabelElement>('label');
-          const iconElm = liElm.querySelector<HTMLLabelElement>('.icon-checkbox-container');
-          const spanElm = liElm.querySelector<HTMLSpanElement>('span');
-          if (labelElm && spanElm?.textContent) {
-            // find first item that has value and calculate its padding sizes
-            if (!foundFilledItem) {
-              allPaddingSizes += getComputedSize(liElm, 'paddingLeft') * 2;
-              allPaddingSizes += getComputedSize(labelElm, 'paddingLeft') * 2;
-              allPaddingSizes += getComputedSize(spanElm, 'paddingLeft');
-              allPaddingSizes += iconElm?.offsetWidth ?? 0;
-              foundFilledItem = true;
-            }
-
-            // keep ref of the widest text width
-            if (spanElm.offsetWidth > contentWidth) {
-              contentWidth = spanElm.offsetWidth;
-            }
-          }
-        }
-
-        // add a padding & include the browser scrollbar width
-        contentWidth += allPaddingSizes + scrollbarWidth;
-
-        // make sure the new calculated width is wide enough to include the "Select All" text (this text is configurable)
-        if (contentWidth < selectAllElmWidth) {
-          contentWidth = selectAllElmWidth;
-        }
-
-        // if a maxWidth is defined, make sure our new calculate width is not over the maxWidth
-        if (this.options.maxWidth && contentWidth > this.options.maxWidth) {
-          contentWidth = this.options.maxWidth;
-        }
-
-        // if a minWidth is defined, make sure our new calculate width is not below the minWidth
-        if (this.options.minWidth && contentWidth < this.options.minWidth) {
-          contentWidth = this.options.minWidth;
-        }
-
-        // finally if text is wider than select container, then re-adjust the drop to the new calculated width
-        if (selectParentWidth === '100%' || +selectParentWidth < contentWidth) {
-          this.dropElm.style.minWidth = 'auto';
-          this.dropElm.style.width = `${contentWidth}px`;
-        }
+      if (!measuredPadding) {
+        padding += getComputedSize(row, 'paddingLeft') * 2;
+        padding += getComputedSize(label, 'paddingLeft') * 2;
+        padding += getComputedSize(span, 'paddingLeft');
+        padding += row.querySelector<HTMLElement>('.icon-checkbox-container')?.offsetWidth ?? 0;
+        measuredPadding = true;
       }
+
+      widestLabel = Math.max(widestLabel, span.offsetWidth);
+    });
+
+    let contentWidth = Math.max(widestLabel + padding + scrollbarWidth, selectAllWidth);
+    if (this.options.maxWidth && contentWidth > this.options.maxWidth) {
+      contentWidth = this.options.maxWidth;
+    }
+    if (this.options.minWidth && contentWidth < this.options.minWidth) {
+      contentWidth = this.options.minWidth;
+    }
+
+    if (referenceWidth === '100%' || +referenceWidth < contentWidth) {
+      dropElm.style.minWidth = 'auto';
+      dropElm.style.width = `${contentWidth}px`;
     }
   }
 
