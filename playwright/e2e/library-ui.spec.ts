@@ -101,6 +101,60 @@ test('selection preserves numeric coercion, strict native values, false, zero, a
   expect(result).toEqual({ labels: ['number', 'string', 'zero', 'false', 'nan'], native: ['1'], padded: ['01'] });
 });
 
+test('setSelects by text skips whitespace nodes in native optgroups', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const { multipleSelect } = (window as any).auditLibrary;
+    const select = document.createElement('select');
+    select.multiple = true;
+    select.innerHTML = '<optgroup label="Group">\n<option value="a">A &amp; B</option>\n<option value="c">C</option>\n</optgroup>';
+    document.body.append(select);
+    const instance = multipleSelect(select);
+    instance.setSelects(['A & B'], 'text');
+    return {
+      values: instance.getSelects(),
+      native: Array.from(select.selectedOptions, option => option.value),
+    };
+  });
+  expect(result).toEqual({ values: ['a'], native: ['a'] });
+});
+
+test('setData synchronizes Select All with replacement selections before dispatching change', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const { multipleSelect } = (window as any).auditLibrary;
+    const select = document.createElement('select');
+    select.multiple = true;
+    document.body.append(select);
+    const aggregateEvents: string[] = [];
+    const instance = multipleSelect(select, {
+      data: ['Old'],
+      onCheckAll: () => aggregateEvents.push('all'),
+      onUncheckAll: () => aggregateEvents.push('none'),
+    });
+    instance.checkAll();
+    aggregateEvents.length = 0;
+
+    const drop = instance.getDropElement();
+    const selectAll = drop.querySelector('.ms-select-all input');
+    const icon = drop.querySelector('.ms-select-all .ms-icon');
+    const changes: unknown[] = [];
+    select.addEventListener('change', () => {
+      changes.push([instance.getSelects(), selectAll.checked, selectAll.getAttribute('aria-checked'), icon.className]);
+    });
+    instance.setData([{ text: 'A', value: 'a', selected: true }, 'B']);
+    instance.setData([{ text: 'C', value: 'c', selected: true }]);
+    instance.setData(['D']);
+    return { aggregateEvents, changes };
+  });
+  expect(result).toEqual({
+    aggregateEvents: [],
+    changes: [
+      [['a'], false, 'false', 'ms-icon ms-icon-partial-all'],
+      [['c'], true, 'true', 'ms-icon ms-icon-check'],
+      [[], false, 'false', 'ms-icon ms-icon-uncheck'],
+    ],
+  });
+});
+
 test('virtual setData, refresh, and filtering retain the active list and scroll listeners', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { multipleSelect } = (window as any).auditLibrary;
