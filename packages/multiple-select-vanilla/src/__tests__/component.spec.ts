@@ -96,6 +96,54 @@ describe('multiple select', () => {
     instance.destroy();
   });
 
+  it.each([
+    { virtualScroll: false, count: 5, firstVisible: 'Item 0' },
+    { virtualScroll: true, count: 300, firstVisible: 'Item 150' },
+  ])('handles the end of infinite scrolling with virtualScroll=$virtualScroll', async ({ virtualScroll, count, firstVisible }) => {
+    document.body.innerHTML = '<select></select>';
+    const rowHeight = 20;
+    const viewportHeight = 100;
+    const scrollHeight = (count + 1) * rowHeight;
+    vi.useFakeTimers();
+    const rowHeightMock = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(rowHeight);
+    Object.defineProperty(HTMLLIElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+    const instance = multipleSelect('select', {
+      data: Array.from({ length: count }, (_, i) => `Item ${i}`),
+      infiniteScroll: true,
+      virtualScroll,
+    }) as MultipleSelectInstance;
+    try {
+      const list = instance.getDropElement()!.querySelector('ul')!;
+      Object.defineProperties(list, {
+        clientHeight: { value: viewportHeight },
+        scrollHeight: { value: scrollHeight },
+      });
+      await instance.open(null);
+      vi.advanceTimersByTime(10);
+
+      const bottom = scrollHeight - viewportHeight;
+      list.scrollTop = bottom - 1;
+      list.dispatchEvent(new Event('scroll'));
+      expect(list.scrollTop).toBe(bottom - 1);
+      const previousRow = list.querySelector('li[data-key]');
+
+      list.scrollTop = bottom;
+      list.dispatchEvent(new Event('scroll'));
+      expect(list.querySelector('li.highlighted')?.textContent).toBe(firstVisible);
+      if (virtualScroll) {
+        expect(list.querySelector('li[data-key]')).not.toBe(previousRow);
+      } else {
+        expect(list.scrollTop).toBe(0);
+        expect(list.querySelector('li[data-key]')).toBe(previousRow);
+      }
+    } finally {
+      instance.destroy();
+      Reflect.deleteProperty(HTMLLIElement.prototype, 'scrollIntoView');
+      rowHeightMock.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('returns values for a large selected group and formats its text', () => {
     document.body.innerHTML = '<select multiple></select>';
     const instance = multipleSelect('select', { data: [] }) as MultipleSelectInstance;
