@@ -252,10 +252,6 @@
     line-height: var(--ms-select-all-line-height, v.$ms-select-all-line-height);
     padding: var(--ms-select-all-padding, v.$ms-select-all-padding);
     width: 100%;
-    &:hover {
-      background-color: var(--ms-select-all-text-hover-color, v.$ms-select-all-text-hover-color);
-    }
-
     label {
       display: inline-flex;
       align-items: center;
@@ -264,10 +260,6 @@
       border: var(--ms-select-all-label-border, v.$ms-select-all-label-border);
       color: var(--ms-select-all-text-color, v.$ms-select-all-text-color);
       width: 100%;
-      &:hover {
-        cursor: pointer;
-        border: var(--ms-select-all-label-hover-border, v.$ms-select-all-label-hover-border);
-      }
       input {
         // hide original input checkbox since we use an SVG over it
         opacity: 0;
@@ -357,11 +349,6 @@
     }
   }
 
-  ul > li.highlighted,
-  .ms-select-all.highlighted {
-    background-color: var(--ms-option-highlight-bg-color, v.$ms-option-highlight-bg-color);
-  }
-
   .ms-no-results {
     display: none;
     padding: var(--ms-no-results-padding, v.$ms-no-results-padding);
@@ -430,5 +417,21 @@
         padding-left: var(--ms-label-text-padding-left, v.$ms-label-text-padding-left);
       }
     }
+  }
+}
+
+.ms-drop {
+  .ms-select-all:hover {
+    background-color: var(--ms-select-all-text-hover-color, v.$ms-select-all-text-hover-color);
+  }
+
+  .ms-select-all label:hover {
+    cursor: pointer;
+    border: var(--ms-select-all-label-hover-border, v.$ms-select-all-label-hover-border);
+  }
+
+  ul > li.highlighted,
+  .ms-select-all.highlighted {
+    background-color: var(--ms-option-highlight-bg-color, v.$ms-option-highlight-bg-color);
   }
 }
