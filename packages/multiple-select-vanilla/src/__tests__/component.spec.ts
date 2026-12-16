@@ -9,6 +9,100 @@ afterEach(() => {
 });
 
 describe('multiple select', () => {
+  it('keeps the configured dropdown width while lazy data is loading without a list', async () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const lazyData = vi.fn();
+    const instance = multipleSelect('select', { width: 160, autoAdjustDropWidthByTextSize: true, lazyData }) as MultipleSelectInstance;
+    try {
+      await instance.open(null);
+      const drop = instance.getDropElement()!;
+      expect(lazyData).toHaveBeenCalledOnce();
+      expect(drop.querySelector('ul')).toBeNull();
+      expect(drop.querySelector('.ms-loading')).not.toBeNull();
+      expect(drop.style.width).toBe('160px');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('ignores text in rows without an option label when sizing the dropdown', async () => {
+    document.body.innerHTML = '<select></select>';
+    const instance = multipleSelect('select', {
+      data: ['Option'],
+      width: 40,
+      autoAdjustDropWidthByTextSize: true,
+    }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const list = drop.querySelector('ul')!;
+    const option = list.querySelector<HTMLLIElement>('li[data-key]')!;
+    option.scrollIntoView = vi.fn();
+    list.style.paddingLeft = '0px';
+    Object.defineProperty(option.querySelector('label span'), 'offsetWidth', { value: 90 });
+
+    const notice = document.createElement('li');
+    const text = document.createElement('span');
+    text.textContent = 'Status message';
+    Object.defineProperty(text, 'offsetWidth', { value: 500 });
+    notice.append(text);
+    list.append(notice);
+
+    try {
+      await instance.open(null);
+      expect(drop.style.width).toBe('90px');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it.each([
+    { selectAllWidth: 90, expected: '170px' },
+    { selectAllWidth: 180, expected: '180px' },
+    { selectAllWidth: 90, minWidth: 190, expected: '190px' },
+    { selectAllWidth: 90, maxWidth: 140, expected: '140px' },
+    { selectAllWidth: 90, width: 240, expected: '240px' },
+  ])('sizes the dropdown to $expected from rendered labels and width limits', async config => {
+    document.body.innerHTML = '<select multiple></select>';
+    const instance = multipleSelect('select', {
+      data: ['', 'Short', 'Long label'],
+      width: config.width ?? 40,
+      minWidth: config.minWidth,
+      maxWidth: config.maxWidth,
+      autoAdjustDropWidthByTextSize: true,
+    }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const list = drop.querySelector('ul')!;
+    const selectAll = drop.querySelector<HTMLElement>('.ms-select-all')!;
+    selectAll.scrollIntoView = vi.fn();
+    Object.defineProperty(selectAll.querySelector('span'), 'clientWidth', { value: config.selectAllWidth });
+    Object.defineProperties(list, { clientHeight: { value: 50 }, scrollHeight: { value: 100 } });
+    const scrollbar = vi.spyOn(instance, 'getScrollbarWidth').mockReturnValue(15);
+
+    const [, short, long] = list.querySelectorAll<HTMLElement>('li[data-key]');
+    const shortLabel = short.querySelector('label')!;
+    const shortText = short.querySelector('span')!;
+    const longText = long.querySelector('span')!;
+    list.style.paddingLeft = '4px';
+    short.style.paddingLeft = '2px';
+    shortLabel.style.paddingLeft = '3px';
+    shortText.style.paddingLeft = '5px';
+    Object.defineProperty(short.querySelector('.icon-checkbox-container'), 'offsetWidth', { value: 12 });
+    Object.defineProperty(shortText, 'offsetWidth', { value: 80 });
+    const measureLongText = vi.fn(() => 120);
+    Object.defineProperty(longText, 'offsetWidth', { get: measureLongText });
+    const longRowQuery = vi.spyOn(long, 'querySelector');
+    try {
+      await instance.open(null);
+      expect(drop.style.width).toBe(config.expected);
+      expect(scrollbar).toHaveBeenCalledOnce();
+      expect(measureLongText).toHaveBeenCalledOnce();
+      expect(longRowQuery).not.toHaveBeenCalledWith('.icon-checkbox-container');
+    } finally {
+      scrollbar.mockRestore();
+      longRowQuery.mockRestore();
+      instance.destroy();
+    }
+  });
+
   it.each([false, true])('wraps ArrowDown in infinite scroll when the last option is disabled=%s', async disabled => {
     document.body.innerHTML = '<select></select>';
     const instance = multipleSelect('select', {
