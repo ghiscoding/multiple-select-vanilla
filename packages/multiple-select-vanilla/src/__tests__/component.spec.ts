@@ -9,6 +9,86 @@ afterEach(() => {
 });
 
 describe('multiple select', () => {
+  it.each([false, true])('wraps ArrowDown in infinite scroll when the last option is disabled=%s', async disabled => {
+    document.body.innerHTML = '<select></select>';
+    const instance = multipleSelect('select', {
+      data: [
+        { text: 'First', value: 'a' },
+        { text: 'Last', value: 'b', disabled },
+      ],
+      infiniteScroll: true,
+    }) as MultipleSelectInstance;
+    const list = instance.getDropElement()!.querySelector('ul')!;
+    for (const row of list.querySelectorAll('li[data-key]')) {
+      row.scrollIntoView = vi.fn();
+    }
+    const arrowDown = () => list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    try {
+      await instance.open(null);
+      list.scrollTop = 20;
+      arrowDown();
+      if (!disabled) {
+        expect(list.querySelector('li.highlighted')?.textContent).toBe('Last');
+        arrowDown();
+      }
+      expect(list.scrollTop).toBe(0);
+      expect(list.querySelector('li.highlighted')?.textContent).toBe('First');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it.each([
+    { single: true, disabled: false, resizeRow: false },
+    { single: true, disabled: true, resizeRow: false },
+    { single: false, disabled: false, resizeRow: true },
+  ])('moves back across a virtual cluster (single=$single, disabled=$disabled)', async ({ single, disabled, resizeRow }) => {
+    document.body.innerHTML = single ? '<select></select>' : '<select multiple></select>';
+    const rowHeight = 20;
+    const clusterBoundary = 150 * rowHeight;
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(rowHeight);
+    const rect = vi.spyOn(HTMLLIElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, rowHeight));
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+    const instance = multipleSelect('select', {
+      data: Array.from({ length: 300 }, (_, i) => ({ text: `Item ${i}`, value: i, disabled: disabled && i === 150 })),
+      virtualScroll: true,
+    }) as MultipleSelectInstance;
+    const list = instance.getDropElement()!.querySelector('ul')!;
+    const press = (key: string) => list.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    try {
+      await instance.open(null);
+      list.scrollTop = clusterBoundary;
+      list.dispatchEvent(new Event('scroll'));
+      expect(list.querySelector('li[data-key]')?.textContent).toBe('Item 150');
+      if (!single) {
+        press('ArrowDown');
+        expect(list.querySelector('li.highlighted')?.textContent).toBe('Item 150');
+      }
+      press('ArrowDown');
+      expect(list.querySelector('li.highlighted')?.textContent).toBe('Item 151');
+      if (!disabled) {
+        press('ArrowUp');
+        expect(list.querySelector('li.highlighted')?.textContent).toBe('Item 150');
+      }
+      if (resizeRow) {
+        // The row can change height after virtual scroll measures its initial size.
+        rect.mockReturnValueOnce(new DOMRect(0, 0, 100, clusterBoundary));
+      }
+      press('ArrowUp');
+      expect(list.scrollTop).toBe(resizeRow ? 10 : clusterBoundary - rowHeight);
+      list.dispatchEvent(new Event('scroll'));
+      expect(list.querySelector('li[data-key]')?.textContent).toBe('Item 0');
+      const highlighted = list.querySelector<HTMLElement>('li.highlighted');
+      expect(highlighted).not.toBeNull();
+      expect(Number(highlighted!.dataset.key?.split('_')[1])).toBeLessThan(150);
+    } finally {
+      instance.destroy();
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+      height.mockRestore();
+      rect.mockRestore();
+    }
+  });
+
   it('moves the keyboard highlight with one option lookup per arrow key', async () => {
     document.body.innerHTML = '<select><option>A</option><option disabled>B</option><option>C</option></select>';
     const instance = multipleSelect('select') as MultipleSelectInstance;
