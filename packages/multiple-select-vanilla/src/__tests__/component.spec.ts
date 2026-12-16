@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { German } from '../locales/de-DE.js';
 import { multipleSelect } from '../multiple-select.js';
 import type { MultipleSelectInstance } from '../MultipleSelectInstance.js';
 
@@ -52,6 +53,71 @@ describe('multiple select', () => {
     expect(instance.getSelects()).toEqual(['a']);
     instance.setSelects(['Beta'], 'text');
     expect(instance.getSelects()).toEqual(['b']);
+    instance.destroy();
+  });
+
+  it('reuses normalized option labels across searches and picks up label edits', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const data = [
+      { text: 'Café', value: 'a' },
+      { text: 'Crème', value: 'b' },
+    ];
+    const instance = multipleSelect('select', { data, filter: true }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const search = drop.querySelector<HTMLInputElement>('.ms-search input')!;
+    const normalize = vi.spyOn(String.prototype, 'normalize');
+    const filter = (query: string) => {
+      search.value = query;
+      search.dispatchEvent(new KeyboardEvent('keyup'));
+      return drop.querySelector('.ms-list li[data-key] label span')?.textContent;
+    };
+    try {
+      expect(filter('caf')).toBe('Café');
+      normalize.mockClear();
+      expect(filter('cre')).toBe('Crème');
+      expect(normalize).toHaveBeenCalledOnce();
+
+      data[0].text = 'Crêpe';
+      expect(filter('crep')).toBe('Crêpe');
+      expect(filter('caf')).toBeUndefined();
+    } finally {
+      normalize.mockRestore();
+      instance.destroy();
+    }
+  });
+
+  it('filters by an optgroup label, skips whitespace and shows localized empty results', () => {
+    document.body.innerHTML = '<select multiple><optgroup label="Cafés">\n<option>Latte</option>\n</optgroup></select>';
+    const instance = multipleSelect('select', {
+      filter: true,
+      filterGroup: true,
+      locale: 'de_DE',
+      locales: { 'de-DE': German },
+    }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const search = drop.querySelector<HTMLInputElement>('.ms-search input')!;
+    search.value = 'cafes';
+    search.dispatchEvent(new KeyboardEvent('keyup'));
+    expect(drop.querySelector('li[data-key="option_0_1"]')?.textContent).toBe('Latte');
+    search.value = 'missing';
+    search.dispatchEvent(new KeyboardEvent('keyup'));
+    expect(drop.querySelector('li[data-key]')).toBeNull();
+    const noResults = drop.querySelector<HTMLElement>('.ms-no-results');
+    expect(noResults?.textContent).toBe('Keine Ergebnisse');
+    expect(noResults?.style.display).toBe('block');
+    instance.destroy();
+  });
+
+  it('runs a custom parser for each label and query on every search', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const parser = vi.fn((text: string) => text);
+    const instance = multipleSelect('select', { data: ['Alpha', 'Beta'], filter: true, diacriticParser: parser }) as MultipleSelectInstance;
+    const search = instance.getDropElement()!.querySelector<HTMLInputElement>('.ms-search input')!;
+    search.value = 'AL';
+    search.dispatchEvent(new KeyboardEvent('keyup'));
+    search.value = 'BE';
+    search.dispatchEvent(new KeyboardEvent('keyup'));
+    expect(parser.mock.calls.flat()).toEqual(['alpha', 'al', 'beta', 'al', 'alpha', 'be', 'beta', 'be']);
     instance.destroy();
   });
 
