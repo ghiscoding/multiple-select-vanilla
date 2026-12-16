@@ -55,6 +55,15 @@ jobs:
       - name: Biome Format Check
         run: pnpm biome:format:check
 
+      - name: Run Unit Tests
+        run: pnpm test:unit:coverage
+
+      - name: Upload test coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          slug: ghiscoding/multiple-select-vanilla
+
       - name: Build Library
         run: pnpm build:lib
 

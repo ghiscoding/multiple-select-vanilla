@@ -25,6 +25,17 @@
       "pathMapping": {
         "/@fs/": ""
       }
+    },
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Vitest - Debug Current Test File",
+      "autoAttachChildProcesses": true,
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"],
+      "program": "${workspaceRoot}/node_modules/vitest/vitest.mjs",
+      "args": ["run", "${relativeFile}", "--no-watch"],
+      "smartStep": true,
+      "console": "integratedTerminal"
     }
   ]
 }
