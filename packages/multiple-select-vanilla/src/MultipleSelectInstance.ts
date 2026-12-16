@@ -459,8 +459,6 @@ export class MultipleSelectInstance {
         const selectName = this.elm.getAttribute('name') || this.options.name || '';
         this.selectAllParentElm = createDomElement('div', { className: 'ms-select-all', dataset: { key: 'select_all' } });
         const saLabelElm = document.createElement('label');
-        const saIconClass = this.isAllSelected ? 'ms-icon-check' : `ms-icon-${this.isPartiallyAllSelected ? 'partial-all' : 'uncheck'}`;
-        const selectAllIconClass = `ms-icon ${saIconClass}`;
         const saIconContainerElm = createDomElement('div', { className: 'icon-checkbox-container' }, saLabelElm);
         createDomElement(
           'input',
@@ -472,7 +470,7 @@ export class MultipleSelectInstance {
           },
           saIconContainerElm,
         );
-        createDomElement('div', { className: selectAllIconClass }, saIconContainerElm);
+        createDomElement('div', { className: this.selectAllIconClass }, saIconContainerElm);
 
         saLabelElm.appendChild(createDomElement('span', { textContent: this.formatSelectAll() }));
         this.selectAllParentElm.appendChild(saLabelElm);
@@ -1673,29 +1671,30 @@ export class MultipleSelectInstance {
 
     const noResult = !this.data?.some(row => row.visible);
 
-    if (this.selectAllElm) {
-      this.selectAllElm.ariaChecked = String(this.isAllSelected);
-      const checkboxIconElm = this.dropElm?.querySelector('.ms-select-all .icon-checkbox-container div');
-      if (checkboxIconElm) {
-        let iconClass = '';
-        if (this.isAllSelected) {
-          iconClass = 'ms-icon-check';
-        } else if (this.isPartiallyAllSelected) {
-          iconClass = 'ms-icon-partial-all';
-        } else {
-          iconClass = 'ms-icon-uncheck';
-        }
-        checkboxIconElm.className = `ms-icon ${iconClass}`;
-      }
-
-      this.selectAllElm.checked = this.isAllSelected;
-      toggleElement(this.selectAllElm.closest('li'), !noResult);
-    }
-
+    this.syncSelectAll();
+    toggleElement(this.selectAllElm?.closest('li'), !noResult);
     toggleElement(this.noResultsElm, noResult);
 
     if (this.virtualScroll) {
       this.virtualScroll.rows = rows ?? this.getListRows(); // recreate the rows list only when not already created
+    }
+  }
+
+  private get selectAllIconClass() {
+    if (this.isAllSelected) {
+      return 'ms-icon ms-icon-check';
+    }
+    return this.isPartiallyAllSelected ? 'ms-icon ms-icon-partial-all' : 'ms-icon ms-icon-uncheck';
+  }
+
+  private syncSelectAll() {
+    if (this.selectAllElm) {
+      this.selectAllElm.ariaChecked = String(this.isAllSelected);
+      const icon = this.selectAllElm.parentElement?.querySelector('div');
+      if (icon) {
+        icon.className = this.selectAllIconClass;
+      }
+      this.selectAllElm.checked = this.isAllSelected;
     }
   }
 
@@ -1775,34 +1774,34 @@ export class MultipleSelectInstance {
   setSelects(values: any[], type = 'value', ignoreTrigger = false) {
     let hasChanged = false;
     const valueSet = new Set(values);
-    const _setSelects = (rows: Array<OptionRowData | OptGroupRowData>) => {
-      for (const row of rows) {
-        let selected = false;
-        if (type === 'text') {
-          const divElm = document.createElement('div');
-          this.applyAsTextOrHtmlWhenEnabled(divElm, (row as OptionRowData).text);
-          selected = valueSet.has(divElm.textContent?.trim() ?? '');
-        } else if (row) {
-          selected = valueSet.has(row._value || row.value);
-          if (!selected && row.value === `${+(row as OptionRowData).value}`) {
-            selected = valueSet.has(+row.value);
-          }
-        }
+    const setOptionSelected = (row: OptionRowData | null | undefined) => {
+      if (!row) {
+        return;
+      }
 
-        if (row) {
-          if (row.selected !== selected) {
-            hasChanged = true;
-          }
-          row.selected = selected;
+      let selected: boolean;
+      if (type === 'text') {
+        const divElm = document.createElement('div');
+        this.applyAsTextOrHtmlWhenEnabled(divElm, row.text);
+        selected = valueSet.has(divElm.textContent?.trim() ?? '');
+      } else {
+        selected = valueSet.has(row._value || row.value);
+        if (!selected && row.value === `${+row.value}`) {
+          selected = valueSet.has(+row.value);
         }
       }
+
+      if (row.selected !== selected) {
+        hasChanged = true;
+      }
+      row.selected = selected;
     };
 
     for (const row of this.data || []) {
       if ((row as OptGroupRowData).type === 'optgroup') {
-        _setSelects((row as OptGroupRowData).children);
+        (row as OptGroupRowData).children.forEach(setOptionSelected);
       } else {
-        _setSelects([row]);
+        setOptionSelected(row as OptionRowData);
       }
     }
 
@@ -1875,7 +1874,9 @@ export class MultipleSelectInstance {
     this.ulElm?.remove();
     this.options.data = data;
     this.initData();
+    this.initSelected(true);
     this.initList(renderFilterAndSearchAll);
+    this.syncSelectAll();
     this.update();
     this.adjustDropSizeAndPosition();
   }
