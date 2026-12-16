@@ -1568,11 +1568,18 @@ export class MultipleSelectInstance {
     if (this.isRenderAsHtml) {
       elmOrProp.innerHTML = (typeof this.options.sanitizer === 'function' ? this.options.sanitizer(value) : value) as unknown as string;
     } else {
-      if (typeof value === 'string' && !this.decodedText.has(value)) {
-        this.decodedText.set(value, htmlDecode(value));
-      }
-      elmOrProp.textContent = typeof value === 'string' ? this.decodedText.get(value) : htmlDecode(value);
+      elmOrProp.textContent = this.decodeText(value);
     }
+  }
+
+  private decodeText(value: string): string {
+    if (typeof value !== 'string') {
+      return htmlDecode(value);
+    }
+    if (!this.decodedText.has(value)) {
+      this.decodedText.set(value, htmlDecode(value));
+    }
+    return this.decodedText.get(value)!;
   }
 
   protected update(ignoreTrigger = false) {
@@ -1790,9 +1797,13 @@ export class MultipleSelectInstance {
     this.forEachOption(row => {
       let selected: boolean;
       if (type === 'text') {
-        const divElm = document.createElement('div');
-        this.applyAsTextOrHtmlWhenEnabled(divElm, row.text);
-        selected = valueSet.has(divElm.textContent?.trim() ?? '');
+        if (this.isRenderAsHtml) {
+          const divElm = document.createElement('div');
+          this.applyAsTextOrHtmlWhenEnabled(divElm, row.text);
+          selected = valueSet.has(divElm.textContent?.trim() ?? '');
+        } else {
+          selected = valueSet.has(this.decodeText(row.text).trim());
+        }
       } else {
         selected = valueSet.has(row._value || row.value);
         if (!selected && row.value === `${+row.value}`) {

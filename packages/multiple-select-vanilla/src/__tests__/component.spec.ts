@@ -50,6 +50,39 @@ describe('multiple select', () => {
     instance.destroy();
   });
 
+  it('selects decoded text without creating a temporary div for each option', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const data = [
+      { text: ' A &amp; B ', value: 'a' },
+      { text: 'Second', value: 'b' },
+    ];
+    const instance = multipleSelect('select', { data }) as MultipleSelectInstance;
+    const create = vi.spyOn(document, 'createElement');
+    instance.setSelects(['A & B'], 'text');
+    expect(instance.getSelects()).toEqual(['a']);
+    expect(create.mock.calls.filter(([tag]) => tag === 'div')).toHaveLength(0);
+    create.mockRestore();
+    instance.destroy();
+  });
+
+  it('uses sanitized HTML text when selecting by text', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const sanitizer = vi.fn((html: string) => html.replace('ignored', 'shown'));
+    const instance = multipleSelect('select', {
+      data: [
+        { text: '<b>ignored</b>', value: 'a' },
+        { text: '<i>Second</i>', value: 'b' },
+      ],
+      renderOptionLabelAsHtml: true,
+      sanitizer,
+    }) as MultipleSelectInstance;
+    sanitizer.mockClear();
+    instance.setSelects(['shown'], 'text');
+    expect(instance.getSelects()).toEqual(['a']);
+    expect(sanitizer.mock.calls.slice(0, 2)).toEqual([['<b>ignored</b>'], ['<i>Second</i>']]);
+    instance.destroy();
+  });
+
   it('checks, unchecks and inverts selections while preserving disabled options', () => {
     document.body.innerHTML =
       '<select multiple><option value="a">A</option><option value="b">B</option><option value="c" disabled>C</option></select>';
