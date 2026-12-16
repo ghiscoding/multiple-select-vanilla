@@ -23,7 +23,8 @@
   "type": "module",
   "files": [
     "dist",
-    "src"
+    "src",
+    "!src/**/__tests__/**"
   ],
   "sideEffects": [
     "**/*.css",

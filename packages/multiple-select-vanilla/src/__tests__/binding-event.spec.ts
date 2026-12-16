@@ -1,0 +1,53 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
+import { BindingEventService } from '../services/binding-event.service.js';
+
+describe('BindingEventService', () => {
+  it('binds multiple events and elements, then removes a selected group', () => {
+    document.body.innerHTML = '<button></button><button></button>';
+    const buttons = document.querySelectorAll('button');
+    const service = new BindingEventService();
+    const listener = vi.fn();
+    service.bind(buttons, ['click', 'focus'], listener, true, 'controls');
+    buttons[0].click();
+    buttons[1].dispatchEvent(new Event('focus'));
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(service.hasBinding(buttons[0], ['focus', 'blur'])).toBe(true);
+    service.unbindAll('controls');
+    buttons[0].click();
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(service.hasBinding(buttons[0])).toBe(false);
+  });
+
+  it('tracks distinct listeners and supports removal by callback and capture', () => {
+    const button = document.createElement('button');
+    const service = new BindingEventService();
+    const first = vi.fn();
+    const second = vi.fn();
+    service.bind(button, 'click', first, { capture: true });
+    service.bind(button, 'click', second);
+    service.unbind(button, 'click', first);
+    button.click();
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledOnce();
+    expect(service.hasBinding(button, 'click')).toBe(true);
+    service.dispose();
+    button.click();
+    expect(second).toHaveBeenCalledOnce();
+  });
+
+  it('enforces distinct events and respects changes to the exposed binding list', () => {
+    const button = document.createElement('button');
+    const service = new BindingEventService({ distinctEvent: true });
+    const first = vi.fn();
+    const second = vi.fn();
+    service.bind(button, 'click', first);
+    service.bind(button, 'click', second);
+    button.click();
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).not.toHaveBeenCalled();
+    expect(service.boundedEvents).toHaveLength(1);
+    service.unbind(button);
+    expect(service.hasBinding(button)).toBe(false);
+  });
+});

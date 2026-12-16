@@ -46,6 +46,8 @@
     "roll-new-release": "pnpm build && pnpm new-version && pnpm new-publish",
     "serve:demo": "pnpm -r --stream --filter=\"{packages/demo/**}\" preview",
     "test:security": "pnpm -r --stream --filter=\"{packages/multiple-select-vanilla/**}\" test:security",
+    "test:unit": "vitest run packages/multiple-select-vanilla/src/__tests__",
+    "test:unit:coverage": "vitest run packages/multiple-select-vanilla/src/__tests__ --coverage",
     "test:e2e": "remove playwright-report && playwright test --config playwright/playwright.config.ts",
     "test:e2e:debug": "playwright test --config playwright/playwright.config.ts --ui --debug",
     "test:e2e:ui": "playwright test --config playwright/playwright.config.ts --ui",
@@ -63,9 +65,12 @@
     "@lerna-lite/watch": "^5.9.2",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
     "conventional-changelog-conventionalcommits": "^10.4.1",
+    "jsdom": "^31.3.0",
     "remove-glob": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@11.29.1"
 }
