@@ -42,13 +42,7 @@ export type CloseReason =
   | 'custom';
 
 export type CSSStyleDeclarationReadonly =
-  | 'length'
-  | 'parentRule'
-  | 'getPropertyPriority'
-  | 'getPropertyValue'
-  | 'item'
-  | 'removeProperty'
-  | 'setProperty';
+  'length' | 'parentRule' | 'getPropertyPriority' | 'getPropertyValue' | 'item' | 'removeProperty' | 'setProperty';
 export type CSSStyleDeclarationWritable = keyof Omit<CSSStyleDeclaration, CSSStyleDeclarationReadonly>;
 
 export interface MultipleSelectOption extends MultipleSelectLocale {

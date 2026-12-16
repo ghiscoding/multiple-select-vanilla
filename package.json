@@ -57,15 +57,15 @@
     "pnpm": "11.x"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
-    "@lerna-lite/cli": "^5.9.1",
-    "@lerna-lite/publish": "^5.9.1",
-    "@lerna-lite/watch": "^5.9.1",
-    "@playwright/test": "^1.65.2",
-    "@types/node": "^26.6.11",
+    "@biomejs/biome": "^2.6.11",
+    "@lerna-lite/cli": "^5.9.2",
+    "@lerna-lite/publish": "^5.9.2",
+    "@lerna-lite/watch": "^5.9.2",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
     "conventional-changelog-conventionalcommits": "^10.4.1",
     "remove-glob": "catalog:",
     "typescript": "catalog:"
   },
-  "packageManager": "pnpm@11.29.0"
+  "packageManager": "pnpm@11.29.1"
 }

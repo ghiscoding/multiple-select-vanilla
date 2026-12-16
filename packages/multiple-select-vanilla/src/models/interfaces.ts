@@ -16,8 +16,7 @@ export interface HtmlStruct {
 }
 
 export type CollectionData =
-  | { [value: string]: number | string | boolean }
-  | Array<number | string | boolean | OptionRowData | OptionRowDivider | OptGroupRowData>;
+  { [value: string]: number | string | boolean } | Array<number | string | boolean | OptionRowData | OptionRowDivider | OptGroupRowData>;
 
 export interface OptionRowData {
   text: string;
