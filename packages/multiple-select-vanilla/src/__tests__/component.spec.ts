@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { German } from '../locales/de-DE.js';
+import { locales } from '../locales/all-locales.js';
 import { multipleSelect } from '../multiple-select.js';
 import type { MultipleSelectInstance } from '../MultipleSelectInstance.js';
 
@@ -226,8 +226,8 @@ describe('multiple select', () => {
     const instance = multipleSelect('select', {
       filter: true,
       filterGroup: true,
-      locale: 'de_DE',
-      locales: { 'de-DE': German },
+      locale: 'de-DE',
+      locales,
     }) as MultipleSelectInstance;
     const drop = instance.getDropElement()!;
     const search = drop.querySelector<HTMLInputElement>('.ms-search input')!;
