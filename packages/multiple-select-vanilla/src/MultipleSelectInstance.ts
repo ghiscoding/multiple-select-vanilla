@@ -27,6 +27,10 @@ import { deepCopy, findByParam, removeDiacritics, removeUndefined, setDataKeys }
 const OPTIONS_LIST_SELECTOR = '.ms-select-all, ul li[data-key]';
 const OPTIONS_HIGHLIGHT_LIST_SELECTOR = '.ms-select-all.highlighted, ul li[data-key].highlighted';
 
+function formatCssWidth(width: number | string): string {
+  return typeof width === 'number' ? `${width}px` : width;
+}
+
 export class MultipleSelectInstance {
   protected _bindEventService: BindingEventService;
   protected _isOpen = false;
@@ -255,14 +259,16 @@ export class MultipleSelectInstance {
 
     this.closeElm = this.choiceElm.querySelector('.ms-icon-close');
 
-    // any of the drop width options provided should apply them to the associated drop style
-    const styleOptions = ['minWidth', 'maxWidth', 'width', 'dropWidth'] as unknown as Array<keyof MultipleSelectOption>;
-    for (const stlOption of styleOptions) {
-      if (this.options[stlOption]) {
-        // options.dropWidth needs to be aliased to style.width, anything else are the same prop/style name
-        const styleProp = stlOption === 'dropWidth' ? 'width' : (stlOption as 'minWidth' | 'maxWidth' | 'width');
-        this.dropElm.style[styleProp] =
-          typeof this.options[stlOption] === 'string' ? this.options[stlOption] : `${this.options[stlOption]}px`;
+    const { minWidth, maxWidth, width, dropWidth } = this.options;
+    const dropWidths = [
+      ['minWidth', minWidth],
+      ['maxWidth', maxWidth],
+      ['width', width],
+      ['width', dropWidth],
+    ] as const;
+    for (const [styleProp, value] of dropWidths) {
+      if (value) {
+        this.dropElm.style[styleProp] = formatCssWidth(value);
       }
     }
 
@@ -862,7 +868,10 @@ export class MultipleSelectInstance {
       computedWidth = getSize(this.elm, 'outer', 'width') + 20;
     }
 
-    this.parentElm.style.width = `${this.options.width || computedWidth}px`;
+    const width = this.options.width || computedWidth;
+    // Unitless data-width values set the control width and leave the dropdown free to size to its content.
+    const parentWidth = typeof width === 'string' && /^\d*\.?\d+$/.test(width.trim()) ? Number(width) : width;
+    this.parentElm.style.width = formatCssWidth(parentWidth);
     this.elm.classList.add('ms-offscreen');
   }
 

@@ -47,6 +47,39 @@ test('native selects with inline dimensions stay hidden and recover their styles
   await expect(select).toHaveCSS('height', '80px');
 });
 
+test('widths preserve CSS units and numeric option or dataset values use pixels', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const { multipleSelect } = (window as any).auditLibrary;
+    const measureWidths = (config: { width?: number | string; dropWidth?: number } = {}, nativeWidth = '', dataWidth = '') => {
+      const select = document.createElement('select');
+      select.style.width = nativeWidth;
+      if (dataWidth) {
+        select.dataset.width = dataWidth;
+      }
+      document.body.append(select);
+      const instance = multipleSelect(select, config);
+      const widths = [instance.getParentElement().style.width, instance.getDropElement().style.width];
+      instance.destroy();
+      select.remove();
+      return widths;
+    };
+    return [
+      measureWidths({ width: '50%' }),
+      measureWidths({ width: '12rem', dropWidth: 250 }),
+      measureWidths({ width: 180 }),
+      measureWidths({}, '', '210'),
+      measureWidths({}, '230px'),
+    ];
+  });
+  expect(result).toEqual([
+    ['50%', '50%'],
+    ['12rem', '250px'],
+    ['180px', '180px'],
+    ['210px', ''],
+    ['230px', ''],
+  ]);
+});
+
 test('disabled group labels override group font weight and highlights override select-all hover', async ({ page }) => {
   await page.evaluate(() => {
     const { multipleSelect } = (window as any).auditLibrary;
