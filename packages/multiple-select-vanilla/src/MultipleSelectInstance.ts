@@ -31,6 +31,10 @@ function formatCssWidth(width: number | string): string {
   return typeof width === 'number' ? `${width}px` : width;
 }
 
+function isOptGroup(row: OptionRowData | OptGroupRowData): row is OptGroupRowData {
+  return row.type === 'optgroup';
+}
+
 export class MultipleSelectInstance {
   protected _bindEventService: BindingEventService;
   protected _isOpen = false;
@@ -816,17 +820,17 @@ export class MultipleSelectInstance {
     let eligibleRows = 0;
 
     for (const row of this.data || []) {
-      if ((row as OptGroupRowData).type === 'optgroup') {
+      if (isOptGroup(row)) {
         let selectedCount = 0;
         let eligibleCount = 0;
-        for (const child of (row as OptGroupRowData).children) {
+        for (const child of row.children) {
           if (child && !child.disabled && child.visible) {
             selectedCount += child.selected ? 1 : 0;
             eligibleCount += !child.divider ? 1 : 0;
           }
         }
 
-        if ((row as OptGroupRowData).children.length) {
+        if (row.children.length) {
           row.selected = !this.options.single && selectedCount && selectedCount === eligibleCount;
         }
         selectedTotal += selectedCount;
@@ -1753,28 +1757,28 @@ export class MultipleSelectInstance {
   getSelects<T extends 'text' | 'value'>(type: T = 'value' as T) {
     const values: Array<string | number | boolean> = [];
     for (const row of this.data || []) {
-      if ((row as OptGroupRowData).type === 'optgroup') {
-        const selectedChildren = (row as OptGroupRowData).children.filter(child => child?.selected);
+      if (isOptGroup(row)) {
+        const selectedChildren = row.children.filter(child => child?.selected);
         if (!selectedChildren.length) {
           continue;
         }
 
         if (type === 'value' || this.options.single) {
           values.push(
-            ...selectedChildren.map((child: any) => {
+            ...selectedChildren.map(child => {
               return type === 'value' ? child._value || child[type] : child[type];
             }),
           );
         } else {
           const value = [];
           value.push('[');
-          value.push((row as OptGroupRowData).label);
-          value.push(`: ${selectedChildren.map((child: any) => child[type]).join(', ')}`);
+          value.push(row.label);
+          value.push(`: ${selectedChildren.map(child => child[type]).join(', ')}`);
           value.push(']');
           values.push(value.join(''));
         }
       } else if (row.selected) {
-        values.push(type === 'value' ? row._value || (row as OptionRowData)[type] : (row as OptionRowData)[type]);
+        values.push(type === 'value' ? row._value || row[type] : row[type]);
       }
     }
     return values as T extends 'text' ? string[] : Array<string | number | boolean>;
@@ -1783,11 +1787,7 @@ export class MultipleSelectInstance {
   setSelects(values: any[], type = 'value', ignoreTrigger = false) {
     let hasChanged = false;
     const valueSet = new Set(values);
-    const setOptionSelected = (row: OptionRowData | null | undefined) => {
-      if (!row) {
-        return;
-      }
-
+    this.forEachOption(row => {
       let selected: boolean;
       if (type === 'text') {
         const divElm = document.createElement('div');
@@ -1804,15 +1804,7 @@ export class MultipleSelectInstance {
         hasChanged = true;
       }
       row.selected = selected;
-    };
-
-    for (const row of this.data || []) {
-      if ((row as OptGroupRowData).type === 'optgroup') {
-        (row as OptGroupRowData).children.forEach(setOptionSelected);
-      } else {
-        setOptionSelected(row as OptionRowData);
-      }
-    }
+    });
 
     if (hasChanged) {
       this.updateSelection(ignoreTrigger);
@@ -1895,17 +1887,11 @@ export class MultipleSelectInstance {
   }
 
   protected _checkAll(checked: boolean, ignoreUpdate?: boolean) {
-    for (const row of this.data || []) {
-      if ((row as OptGroupRowData).type === 'optgroup') {
-        for (const child of (row as OptGroupRowData).children) {
-          if (this.isCheckableRow(child, ignoreUpdate)) {
-            child.selected = checked;
-          }
-        }
-      } else if (this.isCheckableRow(row, ignoreUpdate)) {
+    this.forEachOption(row => {
+      if (this.isCheckableRow(row, ignoreUpdate)) {
         row.selected = checked;
       }
-    }
+    });
 
     if (!ignoreUpdate) {
       this.updateSelection();
@@ -1929,18 +1915,26 @@ export class MultipleSelectInstance {
     if (this.options.single) {
       return;
     }
-    for (const row of this.data || []) {
-      if ((row as OptGroupRowData).type === 'optgroup') {
-        for (const child of (row as OptGroupRowData).children) {
-          if (child && !child.divider) {
-            child.selected = !child.selected;
-          }
-        }
-      } else if (row && !row.divider) {
+    this.forEachOption(row => {
+      if (!row.divider) {
         row.selected = !row.selected;
       }
-    }
+    });
     this.updateSelection();
+  }
+
+  private forEachOption(visit: (option: OptionRowData) => void) {
+    for (const row of this.data || []) {
+      if (isOptGroup(row)) {
+        row.children.forEach(child => {
+          if (child) {
+            visit(child);
+          }
+        });
+      } else {
+        visit(row);
+      }
+    }
   }
 
   private updateSelection(ignoreTrigger = false) {

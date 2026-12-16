@@ -151,6 +151,37 @@ test('setSelects by text skips whitespace nodes in native optgroups', async ({ p
   expect(result).toEqual({ values: ['a'], native: ['a'] });
 });
 
+test('bulk selection keeps distinct eligibility rules for grouped options', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const { multipleSelect } = (window as any).auditLibrary;
+    const select = document.createElement('select');
+    select.multiple = true;
+    select.innerHTML = `
+      <optgroup label="Group">
+        <option value="a">Hit A</option>
+        <option value="b">Other B</option>
+        <option value="c" disabled>Hit C</option>
+        <option value="divider" data-divider="true">Hit divider</option>
+      </optgroup>
+      <option value="d">Hit D</option>
+    `;
+    document.body.append(select);
+    const instance = multipleSelect(select, { filter: true });
+    const search = instance.getDropElement().querySelector('.ms-search input');
+    search.value = 'hit';
+    search.dispatchEvent(new KeyboardEvent('keyup', { key: 't' }));
+
+    instance.checkAll();
+    const checked = instance.getSelects();
+    instance.uncheckAll();
+    const unchecked = instance.getSelects();
+    instance.checkAll();
+    instance.checkInvert();
+    return { checked, unchecked, inverted: instance.getSelects() };
+  });
+  expect(result).toEqual({ checked: ['a', 'd'], unchecked: [], inverted: ['b', 'c'] });
+});
+
 test('setData synchronizes Select All with replacement selections before dispatching change', async ({ page }) => {
   const result = await page.evaluate(() => {
     const { multipleSelect } = (window as any).auditLibrary;
