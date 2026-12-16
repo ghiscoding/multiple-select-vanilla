@@ -9,6 +9,34 @@ afterEach(() => {
 });
 
 describe('multiple select', () => {
+  it('moves the keyboard highlight with one option lookup per arrow key', async () => {
+    document.body.innerHTML = '<select><option>A</option><option disabled>B</option><option>C</option></select>';
+    const instance = multipleSelect('select') as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const list = drop.querySelector('ul')!;
+    for (const row of list.querySelectorAll('li[data-key]')) {
+      row.scrollIntoView = vi.fn();
+    }
+    await instance.open(null);
+    const query = vi.spyOn(drop, 'querySelectorAll');
+    try {
+      const move = (key: string) => {
+        query.mockClear();
+        list.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        expect(query.mock.calls.filter(([selector]) => selector.endsWith('ul li[data-key]'))).toHaveLength(1);
+        return list.querySelector('li.highlighted')?.textContent;
+      };
+      expect(move('ArrowDown')).toBe('C');
+      expect(move('ArrowUp')).toBe('A');
+      expect(move('ArrowDown')).toBe('C');
+      list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(instance.getSelects()).toEqual(['C']);
+    } finally {
+      query.mockRestore();
+      instance.destroy();
+    }
+  });
+
   it('keeps search listeners and replaces option listeners when filtering', () => {
     document.body.innerHTML = '<select multiple></select>';
     const onFilter = vi.fn();

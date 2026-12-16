@@ -1444,9 +1444,8 @@ export class MultipleSelectInstance {
     }
   }
 
-  protected highlightCurrentOption() {
-    const optionElms = this.dropElm?.querySelectorAll<HTMLLIElement>(OPTIONS_LIST_SELECTOR) || [];
-
+  protected highlightCurrentOption(optionElms?: ArrayLike<HTMLDivElement | HTMLLIElement>) {
+    optionElms ??= this.dropElm?.querySelectorAll<HTMLDivElement | HTMLLIElement>(OPTIONS_LIST_SELECTOR) || [];
     if (this._currentHighlightIndex <= optionElms.length) {
       const currentOption = optionElms[this._currentHighlightIndex];
 
@@ -1478,21 +1477,23 @@ export class MultipleSelectInstance {
   protected moveHighlightDown() {
     const optionElms = this.dropElm?.querySelectorAll<HTMLLIElement>(OPTIONS_LIST_SELECTOR) || [];
     const domOptionsCount = optionElms.length;
+    const atEnd = this._currentHighlightIndex >= domOptionsCount - 1;
 
-    if (this._currentHighlightIndex < domOptionsCount - 1) {
+    if (!atEnd) {
       do {
         this._currentHighlightIndex++;
       } while (
         this._currentHighlightIndex < domOptionsCount - 1 &&
         optionElms[this._currentHighlightIndex]?.classList.contains('disabled')
       );
-      if (optionElms[this._currentHighlightIndex]?.classList.contains('disabled') && this.options.infiniteScroll) {
-        this.infiniteScrollHandler(null, this._currentHighlightIndex, domOptionsCount);
-      }
-    } else if (this.options.infiniteScroll) {
-      this.infiniteScrollHandler(null, this._currentHighlightIndex, domOptionsCount);
     }
-    this.highlightCurrentOption();
+    if (this.options.infiniteScroll && (atEnd || optionElms[this._currentHighlightIndex]?.classList.contains('disabled'))) {
+      this.infiniteScrollHandler(null, this._currentHighlightIndex, domOptionsCount);
+      // Wrapping can replace the virtual rows, so read the list again.
+      this.highlightCurrentOption();
+    } else {
+      this.highlightCurrentOption(optionElms);
+    }
   }
 
   protected moveHighlightUp() {
@@ -1522,7 +1523,7 @@ export class MultipleSelectInstance {
       }
     }
 
-    this.highlightCurrentOption();
+    this.highlightCurrentOption(optionElms);
   }
 
   protected recalculateArrowMove(direction: 'up' | 'down') {
