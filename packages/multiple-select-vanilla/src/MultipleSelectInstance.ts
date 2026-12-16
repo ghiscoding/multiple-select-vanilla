@@ -79,6 +79,7 @@ export class MultipleSelectInstance {
   protected _isLazyLoaded = false;
   protected isMoveUpRecalcRequired = false;
   private decodedText = new Map<string, string>();
+  private normalizedFilterText = new WeakMap<OptionRowData | OptGroupRowData, { original: string; normalized: string }>();
   private rowCache = new WeakMap<OptionRowData, { values: unknown[]; rows: HtmlStruct[] }>();
   locales = {} as MultipleSelectLocales;
 
@@ -1962,6 +1963,21 @@ export class MultipleSelectInstance {
     this.init();
   }
 
+  private normalizeFilterText(row: OptionRowData | OptGroupRowData, text: string): string {
+    const parser = this.options.diacriticParser;
+    if (typeof parser === 'function') {
+      return removeDiacritics(text.toLowerCase(), parser);
+    }
+
+    const cached = this.normalizedFilterText.get(row);
+    if (cached?.original === text) {
+      return cached.normalized;
+    }
+    const normalized = removeDiacritics(text.toLowerCase());
+    this.normalizedFilterText.set(row, { original: text, normalized });
+    return normalized;
+  }
+
   protected filter(ignoreTrigger?: boolean) {
     const originalSearch = this.searchInputElm?.value.trim() ?? '';
     const search = originalSearch.toLowerCase();
@@ -1979,7 +1995,7 @@ export class MultipleSelectInstance {
     const filterRow = (row: OptionRowData, parent?: OptGroupRowData) => {
       const text = `${row.text ?? ''}`;
       row.visible = this.options.customFilter({
-        text: removeDiacritics(text.toLowerCase(), this.options.diacriticParser),
+        text: this.normalizeFilterText(row, text),
         search: getSearch(),
         originalText: text,
         originalSearch,
@@ -1989,35 +2005,33 @@ export class MultipleSelectInstance {
     };
 
     for (const row of this.data || []) {
-      if ((row as OptGroupRowData).type === 'optgroup') {
+      if (isOptGroup(row)) {
         if (this.options.filterGroup) {
-          const rowLabel = `${(row as OptGroupRowData)?.label ?? ''}`;
-          if (row !== undefined && row !== null) {
-            const visible = this.options.customFilter({
-              label: removeDiacritics(rowLabel.toLowerCase(), this.options.diacriticParser),
-              search: getSearch(),
-              originalLabel: rowLabel,
-              originalSearch,
-              row,
-            });
+          const rowLabel = `${row.label ?? ''}`;
+          const visible = this.options.customFilter({
+            label: this.normalizeFilterText(row, rowLabel),
+            search: getSearch(),
+            originalLabel: rowLabel,
+            originalSearch,
+            row,
+          });
 
-            row.visible = visible;
-            for (const child of (row as OptGroupRowData).children) {
-              if (child) {
-                child.visible = visible;
-              }
+          row.visible = visible;
+          for (const child of row.children) {
+            if (child) {
+              child.visible = visible;
             }
           }
         } else {
-          for (const child of (row as OptGroupRowData).children) {
-            if (child !== undefined && child !== null) {
-              filterRow(child, row as OptGroupRowData);
+          for (const child of row.children) {
+            if (child) {
+              filterRow(child, row);
             }
           }
-          row.visible = (row as OptGroupRowData).children.some((child: any) => child?.visible);
+          row.visible = row.children.some(child => child?.visible);
         }
       } else {
-        filterRow(row as OptionRowData);
+        filterRow(row);
       }
     }
 
