@@ -507,7 +507,7 @@ export class MultipleSelectInstance {
     this.initListItems();
   }
 
-  protected initListItems(): HtmlStruct[] {
+  protected initListItems(rebindControls = true): HtmlStruct[] {
     let offset = 0;
     const rows = this.getListRows();
 
@@ -582,7 +582,7 @@ export class MultipleSelectInstance {
       this.updateDataEnd = this.updateData.length;
     }
 
-    this.events();
+    this.events(rebindControls);
 
     return rows;
   }
@@ -1255,7 +1255,7 @@ export class MultipleSelectInstance {
 
     if (needHighlightRecalc && this.ulElm) {
       if (this.virtualScroll) {
-        this.initListItems();
+        this.initListItems(false);
       } else {
         this.ulElm.scrollTop = 0;
       }
@@ -2035,7 +2035,7 @@ export class MultipleSelectInstance {
       }
     }
 
-    const rows = this.initListItems();
+    const rows = this.initListItems(false);
     this.initSelected(ignoreTrigger);
     this.updateSelected(rows); // no need to recreate the rows list twice
 
