@@ -482,7 +482,7 @@ export class MultipleSelectInstance {
    * which is disabled when using the lazyData option, otherwise this argument is set to true by default.
    * @param renderFilterAndSearchAll - whether to render the filter and select all elements
    */
-  protected initList(renderFilterAndSearchAll = true) {
+  protected initList(renderFilterAndSearchAll = true, buildRows = true) {
     if (renderFilterAndSearchAll) {
       if (this.options.filter) {
         this.filterParentElm = createDomElement('div', { className: 'ms-search' }, this.dropElm);
@@ -539,12 +539,12 @@ export class MultipleSelectInstance {
         this.dropElm,
       );
     }
-    this.initListItems();
+    this.initListItems(true, buildRows);
   }
 
-  protected initListItems(rebindControls = true): HtmlStruct[] {
+  protected initListItems(rebindControls = true, buildRows = true): HtmlStruct[] {
     let offset = 0;
-    const rows = this.getListRows();
+    const rows = buildRows ? this.getListRows() : [];
 
     if (this.options.selectAll && !this.options.single) {
       offset = -1;
@@ -2037,17 +2037,21 @@ export class MultipleSelectInstance {
       this.okButtonElm = undefined;
     }
 
-    this.initList(renderFilterAndSearchAll);
+    const hasSearch = !!searchText.trim();
+    const deferInitialRows = hasSearch && !this.isRenderAsHtml && this.options.cssStyler === defaultCssStyler;
+    this.initList(renderFilterAndSearchAll, !deferInitialRows);
     if (renderFilterAndSearchAll && this.searchInputElm) {
       this.searchInputElm.value = searchText;
     }
     this.filterText = '';
-    if (searchText.trim()) {
+    if (hasSearch) {
       this.filter(true);
-    } else if (this._isOpen) {
-      this.reconcileCurrentHighlight();
+    } else {
+      if (this._isOpen) {
+        this.reconcileCurrentHighlight();
+      }
+      this.updateListVisibility();
     }
-    this.updateListVisibility();
 
     if (renderFilterAndSearchAll) {
       [this.searchInputElm, this.selectAllElm, this.okButtonElm][focusedControl]?.focus();

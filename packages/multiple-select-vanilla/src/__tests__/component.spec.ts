@@ -523,6 +523,106 @@ describe('multiple select', () => {
   });
 
   it.each([
+    { scenario: 'matching ordinary rows', optionCount: 2, query: 'target', clearSearch: false, expectedRows: 1, virtual: false },
+    { scenario: 'no ordinary rows match', optionCount: 2, query: 'missing', clearSearch: false, expectedRows: 0, virtual: false },
+    { scenario: 'empty ordinary search', optionCount: 2, query: '', clearSearch: false, expectedRows: 2, virtual: false },
+    { scenario: 'cleared ordinary search', optionCount: 2, query: 'old', clearSearch: true, expectedRows: 2, virtual: false },
+    { scenario: 'matching virtual rows', optionCount: 250, query: 'target', clearSearch: false, expectedRows: 220, virtual: true },
+    { scenario: 'no virtual rows match', optionCount: 250, query: 'missing', clearSearch: false, expectedRows: 0, virtual: false },
+    { scenario: 'empty virtual search', optionCount: 250, query: '', clearSearch: false, expectedRows: 250, virtual: true },
+    { scenario: 'cleared virtual search', optionCount: 250, query: 'old', clearSearch: true, expectedRows: 250, virtual: true },
+  ])('builds replacement rows once for $scenario', ({ optionCount, query, clearSearch, expectedRows, virtual }) => {
+    document.body.innerHTML = '<select multiple></select>';
+    const targetCount = optionCount > 200 ? optionCount - 30 : 1;
+    const data = (prefix: string) =>
+      Array.from({ length: optionCount }, (_, index) => ({
+        text: `${prefix} ${index < targetCount ? 'target' : 'other'} ${index}`,
+        value: `${prefix}-${index}`,
+      }));
+    const instance = multipleSelect('select', { data: data('Old'), filter: true, showSearchClear: true }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const search = drop.querySelector<HTMLInputElement>('.ms-search input')!;
+    const searchText = clearSearch ? 'old' : query;
+    if (searchText) {
+      search.value = searchText;
+      search.dispatchEvent(new KeyboardEvent('keyup'));
+    }
+    if (clearSearch) {
+      mockScrollIntoView(HTMLElement.prototype);
+      drop.querySelector<HTMLElement>('.ms-search .ms-icon-close')!.click();
+    }
+    const getListRows = vi.spyOn(instance as any, 'getListRows');
+
+    try {
+      instance.setData(data('New'));
+
+      expect(getListRows).toHaveBeenCalledOnce();
+      expect(search.value).toBe(clearSearch ? '' : query);
+      expect((instance as any).data.filter((row: { visible: boolean }) => row.visible)).toHaveLength(expectedRows);
+      expect(Boolean((instance as any).virtualScroll)).toBe(virtual);
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('preserves custom style and sanitizer callback order when setData reapplies a filter', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const callbacks: string[] = [];
+    const instance = multipleSelect('select', {
+      data: [
+        { text: '<b>Old Alpha</b>', value: 'a' },
+        { text: '<i>Old Beta</i>', value: 'b' },
+      ],
+      filter: true,
+      renderOptionLabelAsHtml: true,
+      sanitizer: html => {
+        callbacks.push(`sanitize:${html}`);
+        return html;
+      },
+      cssStyler: row => {
+        callbacks.push(`style:${row.value}`);
+        return null;
+      },
+      customFilter: filterOptions => {
+        const text = 'text' in filterOptions ? filterOptions.text : '';
+        const originalText = 'originalText' in filterOptions ? filterOptions.originalText : filterOptions.originalLabel;
+        callbacks.push(`filter:${originalText}`);
+        return text.includes(filterOptions.search);
+      },
+    }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const search = drop.querySelector<HTMLInputElement>('.ms-search input')!;
+    search.value = 'alpha';
+    search.dispatchEvent(new KeyboardEvent('keyup'));
+    callbacks.length = 0;
+
+    try {
+      instance.setData(
+        [
+          { text: '<b>New Alpha</b>', value: 'a' },
+          { text: '<i>New Beta</i>', value: 'b' },
+        ],
+        true,
+      );
+
+      expect(callbacks).toEqual([
+        'sanitize:<b>New Alpha</b>',
+        'style:a',
+        'sanitize:<i>New Beta</i>',
+        'style:b',
+        'filter:<b>New Alpha</b>',
+        'filter:<i>New Beta</i>',
+        'sanitize:<b>New Alpha</b>',
+        'style:a',
+        'sanitize:',
+      ]);
+      expect(drop.querySelector<HTMLInputElement>('.ms-search input')?.value).toBe('alpha');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it.each([
     { data: [{ text: 'Replacement', value: 'replacement' }], expectedText: 'Replacement', expectedValue: 'replacement' },
     {
       data: [
