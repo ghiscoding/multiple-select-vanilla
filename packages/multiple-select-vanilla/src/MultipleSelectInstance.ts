@@ -831,6 +831,13 @@ export class MultipleSelectInstance {
   }
 
   protected initSelected(ignoreTrigger = false) {
+    const eventCalled = this.recalculateSelectedState();
+    if (!ignoreTrigger) {
+      this.triggerSelectedStateChange(eventCalled);
+    }
+  }
+
+  private recalculateSelectedState(): 'onCheckAll' | 'onUncheckAll' | '' {
     let selectedTotal = 0;
     let selectedRows = 0;
     let eligibleRows = 0;
@@ -862,17 +869,16 @@ export class MultipleSelectInstance {
     this.isAllSelected = eligibleRows > 0 && selectedRows === eligibleRows;
     this.isPartiallyAllSelected = !this.isAllSelected && selectedTotal > 0;
 
-    if (!ignoreTrigger) {
-      let eventCalled: 'onCheckAll' | 'onUncheckAll' | '' = '';
-      if (this.isAllSelected) {
-        eventCalled = 'onCheckAll';
-      } else if (selectedTotal === 0) {
-        eventCalled = 'onUncheckAll';
-      }
-      if (eventCalled) {
-        this.options[eventCalled]();
-        this.handleOnChange(eventCalled);
-      }
+    if (this.isAllSelected) {
+      return 'onCheckAll';
+    }
+    return selectedTotal === 0 ? 'onUncheckAll' : '';
+  }
+
+  private triggerSelectedStateChange(eventCalled: 'onCheckAll' | 'onUncheckAll' | '') {
+    if (eventCalled) {
+      this.options[eventCalled]();
+      this.handleOnChange(eventCalled);
     }
   }
 
@@ -2124,13 +2130,45 @@ export class MultipleSelectInstance {
       }
     }
 
+    const eventCalled = this.recalculateSelectedState();
     const rows = this.initListItems(false);
-    this.initSelected(ignoreTrigger);
+    if (!ignoreTrigger) {
+      this.triggerSelectedStateChange(eventCalled);
+    }
     this.updateSelected(rows); // no need to recreate the rows list twice
+    this.reconcileCurrentHighlight();
 
     if (!ignoreTrigger) {
       this.options.onFilter(originalSearch);
     }
+  }
+
+  private reconcileCurrentHighlight() {
+    const optionElms = Array.from(this.dropElm?.querySelectorAll<HTMLLIElement | HTMLDivElement>(OPTIONS_LIST_SELECTOR) || []).filter(
+      optionElm => !optionElm.classList.contains('ms-select-all') || optionElm.style.display !== 'none',
+    );
+    const currentKey = this._currentSelectedElm?.dataset.key || this.lastFocusedItemKey;
+    let currentIndex = currentKey
+      ? optionElms.findIndex(optionElm => optionElm.dataset.key === currentKey && !optionElm.classList.contains('disabled'))
+      : -1;
+
+    if (currentIndex < 0) {
+      this._currentSelectedElm = undefined;
+      this.lastFocusedItemKey = '';
+      this.changeCurrentOptionHighlight();
+      currentIndex = optionElms.findIndex(optionElm => !optionElm.classList.contains('disabled'));
+      if (currentIndex < 0) {
+        this._currentHighlightIndex = -1;
+        return;
+      }
+    }
+
+    this._currentHighlightIndex = currentIndex;
+    const currentOption = optionElms[currentIndex];
+    this._currentSelectedElm = currentOption;
+    this.lastFocusedItemKey = currentOption.dataset.key || '';
+    this.changeCurrentOptionHighlight(currentOption);
+    currentOption.scrollIntoView?.({ block: 'nearest' });
   }
 
   protected adjustDropHeight(position: 'bottom' | 'top') {
