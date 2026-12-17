@@ -939,7 +939,7 @@ export class MultipleSelectInstance {
 
       this._bindEventService.bind(this.choiceElm, 'click', toggleOpen as EventListener);
       this._bindEventService.bind(this.parentElm, 'keydown', ((e: KeyboardEvent) => {
-        if (e.code === 'Escape') {
+        if (e.code === 'Escape' && !this.dropElm?.contains(e.target as Node)) {
           this.handleEscapeKey();
         }
       }) as EventListener);
@@ -1003,7 +1003,10 @@ export class MultipleSelectInstance {
                   }
                 });
                 if (visibleLiElms.length && visibleLiElms[0].hasAttribute('data-name')) {
-                  this.setSelects([visibleLiElms[0].value]);
+                  const option = findByParam(this.data, '_key', visibleLiElms[0].dataset.key);
+                  if (option && !option.selected) {
+                    this._check(option, true);
+                  }
                 }
               } else {
                 this.selectAllElm?.click();
@@ -1090,6 +1093,7 @@ export class MultipleSelectInstance {
           const selectElm = e.currentTarget;
           const checked = selectElm.checked;
           const option = findByParam(this.data, '_key', selectElm.dataset.key);
+          const previousSelected = option.selected;
           const close = () => {
             if (this.options.single && this.options.isOpen && !this.options.keepOpen) {
               this.close('selection');
@@ -1097,6 +1101,8 @@ export class MultipleSelectInstance {
           };
 
           if (this.options.onBeforeClick(option) === false) {
+            option.selected = previousSelected;
+            this.updateSelected();
             close();
             return;
           }

@@ -602,4 +602,52 @@ describe('component setup and lifecycle coverage', () => {
     expect(drop.style.display).toBe('none');
     instance.destroy();
   });
+
+  it('handles bubbling Escape once for nested and portaled dropdowns', async () => {
+    document.body.innerHTML = '<div id="modal"></div><select><option>Alpha</option></select>';
+    const onBeforeClose = vi.fn(() => false);
+    const onClose = vi.fn();
+    const instance = multipleSelect('select', { onBeforeClose, onClose }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const choice = instance.getParentElement().querySelector<HTMLElement>('.ms-choice')!;
+
+    await instance.open(null);
+    drop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+    expect(onBeforeClose).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(drop.style.display).toBe('block');
+    expect(document.activeElement).toBe(choice);
+
+    onBeforeClose.mockReturnValue(true);
+    drop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+    expect(onBeforeClose).toHaveBeenCalledTimes(2);
+    expect(onClose).toHaveBeenCalledExactlyOnceWith('key.escape');
+    expect(drop.style.display).toBe('none');
+    expect(document.activeElement).toBe(choice);
+    instance.destroy();
+
+    const portalClose = vi.fn();
+    const portal = multipleSelect('select', { container: '#modal', onClose: portalClose }) as MultipleSelectInstance;
+    const portalDrop = portal.getDropElement()!;
+    await portal.open(null);
+    expect(portalDrop.parentElement).toBe(document.querySelector('#modal'));
+    portalDrop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+    expect(portalClose).toHaveBeenCalledExactlyOnceWith('key.escape');
+    expect(portalDrop.style.display).toBe('none');
+    expect(portalDrop.parentElement).toBe(portal.getParentElement());
+    expect(document.activeElement).toBe(portal.getParentElement().querySelector('.ms-choice'));
+    portal.destroy();
+  });
+
+  it('keeps the dropdown open on Escape when keepOpen is enabled', async () => {
+    document.body.innerHTML = '<select><option>Alpha</option></select>';
+    const onClose = vi.fn();
+    const instance = multipleSelect('select', { keepOpen: true, onClose }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    await instance.open(null);
+    drop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+    expect(drop.style.display).toBe('block');
+    expect(onClose).not.toHaveBeenCalled();
+    instance.destroy();
+  });
 });

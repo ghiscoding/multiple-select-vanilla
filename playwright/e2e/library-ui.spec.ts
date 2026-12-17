@@ -669,3 +669,63 @@ test('unchanged option updates preserve the instance and destroy settles delayed
   });
   expect(result).toEqual({ unchanged: true, opens: 0, destroys: 1 });
 });
+
+test('canceled clicks restore controls, filtered Enter selects encoded values, and Escape closes once', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { multipleSelect } = (window as any).auditLibrary;
+
+    const canceledSelect = document.createElement('select');
+    canceledSelect.multiple = true;
+    canceledSelect.append(new Option('Alpha', 'a'));
+    document.body.append(canceledSelect);
+    let clickCalls = 0;
+    const canceled = multipleSelect(canceledSelect, { onBeforeClick: () => false, onClick: () => clickCalls++ });
+    const canceledInput = canceled.getDropElement().querySelector('input[data-key]');
+    canceledInput.click();
+    const canceledState = {
+      checked: canceledInput.checked,
+      selected: canceledInput.closest('li').getAttribute('aria-selected'),
+      values: canceled.getSelects(),
+      clickCalls,
+    };
+    canceled.destroy();
+
+    const encodedSelect = document.createElement('select');
+    document.body.append(encodedSelect);
+    const encoded = multipleSelect(encodedSelect, {
+      data: [{ text: 'Alpha', value: 'a b' }],
+      single: true,
+      filter: true,
+      filterAcceptOnEnter: true,
+    });
+    await encoded.open(null);
+    const search = encoded.getDropElement().querySelector('.ms-search input');
+    search.value = 'Alpha';
+    search.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', code: 'KeyA' }));
+    search.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter' }));
+    const encodedValues = encoded.getSelects();
+    encoded.destroy();
+
+    const escapeSelect = document.createElement('select');
+    escapeSelect.append(new Option('Alpha', 'a'));
+    document.body.append(escapeSelect);
+    let closeCalls = 0;
+    const escaped = multipleSelect(escapeSelect, { onClose: () => closeCalls++ });
+    await escaped.open(null);
+    escaped.getDropElement().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+    const escapeState = {
+      closeCalls,
+      display: escaped.getDropElement().style.display,
+      focusRestored: document.activeElement === escaped.getParentElement().querySelector('.ms-choice'),
+    };
+    escaped.destroy();
+
+    return { canceledState, encodedValues, escapeState };
+  });
+
+  expect(result).toEqual({
+    canceledState: { checked: false, selected: 'false', values: [], clickCalls: 0 },
+    encodedValues: ['a b'],
+    escapeState: { closeCalls: 1, display: 'none', focusRestored: true },
+  });
+});
