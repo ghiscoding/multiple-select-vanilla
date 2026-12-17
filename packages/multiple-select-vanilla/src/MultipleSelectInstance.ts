@@ -26,6 +26,7 @@ import { deepCopy, findByParam, removeDiacritics, removeUndefined, setDataKeys }
 
 const OPTIONS_LIST_SELECTOR = '.ms-select-all, ul li[data-key]';
 const OPTIONS_HIGHLIGHT_LIST_SELECTOR = '.ms-select-all.highlighted, ul li[data-key].highlighted';
+const MAX_DECODED_TEXT_CACHE_SIZE = 1000;
 
 function formatCssWidth(width: number | string): string {
   return typeof width === 'number' ? `${width}px` : width;
@@ -1568,10 +1569,15 @@ export class MultipleSelectInstance {
     if (typeof value !== 'string') {
       return htmlDecode(value);
     }
-    if (!this.decodedText.has(value)) {
-      this.decodedText.set(value, htmlDecode(value));
+    const cached = this.decodedText.get(value);
+    if (cached !== undefined) {
+      return cached;
     }
-    return this.decodedText.get(value)!;
+    const decoded = htmlDecode(value);
+    if (this.decodedText.size < MAX_DECODED_TEXT_CACHE_SIZE) {
+      this.decodedText.set(value, decoded);
+    }
+    return decoded;
   }
 
   protected update(ignoreTrigger = false) {

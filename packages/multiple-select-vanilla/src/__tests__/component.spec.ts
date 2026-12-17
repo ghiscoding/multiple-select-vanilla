@@ -75,6 +75,30 @@ describe('multiple select', () => {
     }
   });
 
+  it('bounds decoded label caching as option labels change', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const data = [{ text: 'Initial &amp; label', value: 'a' }];
+    const instance = multipleSelect('select', { data }) as MultipleSelectInstance;
+    const cache = (instance as any).decodedText as Map<string, string>;
+    try {
+      for (let i = 0; i < 1100; i++) {
+        data[0].text = `Label ${i} &amp; text`;
+        instance.setSelects([`Label ${i} & text`], 'text');
+      }
+      expect(cache.size).toBe(1000);
+      expect(cache.has('Initial &amp; label')).toBe(true);
+      expect(cache.has('Label 1099 &amp; text')).toBe(false);
+      expect(instance.getSelects()).toEqual(['a']);
+      instance.setSelects(['Initial & label'], 'text');
+      expect(instance.getSelects()).toEqual([]);
+      instance.setData([{ text: 'Fresh &amp; label', value: 'b' }]);
+      expect(cache.has('Initial &amp; label')).toBe(false);
+      expect(cache.has('Fresh &amp; label')).toBe(true);
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it('keeps option, optgroup, and Select All icons synchronized with selection', () => {
     document.body.innerHTML =
       '<select multiple><optgroup label="Group">\n<option selected value="a">A</option>\n<option value="b">B</option>\n</optgroup></select>';
