@@ -2008,14 +2008,8 @@ export class MultipleSelectInstance {
   setData(data: CollectionData, renderFilterAndSearchAll = false) {
     this.lazyDataRequestId++;
     const searchText = this.searchInputElm?.value ?? '';
-    const focusedControl =
-      document.activeElement === this.searchInputElm
-        ? 'search'
-        : document.activeElement === this.selectAllElm
-          ? 'select-all'
-          : document.activeElement === this.okButtonElm
-            ? 'ok'
-            : undefined;
+    const controls: Array<Element | null | undefined> = [this.searchInputElm, this.selectAllElm, this.okButtonElm];
+    const focusedControl = controls.indexOf(document.activeElement);
 
     emptyElement(this.elm);
     this.destroyVirtualScroll();
@@ -2045,13 +2039,7 @@ export class MultipleSelectInstance {
     this.updateListVisibility();
 
     if (renderFilterAndSearchAll) {
-      if (focusedControl === 'search') {
-        this.searchInputElm?.focus();
-      } else if (focusedControl === 'select-all') {
-        this.selectAllElm?.focus();
-      } else if (focusedControl === 'ok') {
-        this.okButtonElm?.focus();
-      }
+      [this.searchInputElm, this.selectAllElm, this.okButtonElm][focusedControl]?.focus();
     }
 
     this.update();
