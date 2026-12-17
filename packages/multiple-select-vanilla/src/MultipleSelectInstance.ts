@@ -117,8 +117,7 @@ export class MultipleSelectInstance {
   init() {
     this.initLocale();
     this.initContainer();
-    this.initData();
-    this.initSelected(true);
+    this.initializeDataAndSelection();
     this.initFilter();
     this.initDrop();
     this.initView();
@@ -151,8 +150,7 @@ export class MultipleSelectInstance {
       this.openDelayResolve = undefined;
       this._bindEventService.unbindAll();
 
-      this.virtualScroll?.destroy();
-      this.virtualScroll = null;
+      this.destroyVirtualScroll();
       this.decodedText = new WeakMap();
       this.rowCache = new WeakMap();
       this.dropElm?.remove();
@@ -392,6 +390,11 @@ export class MultipleSelectInstance {
     this.dataTotal = setDataKeys(this.data || []);
   }
 
+  private initializeDataAndSelection() {
+    this.initData();
+    this.initSelected(true);
+  }
+
   protected initRow(elm: HTMLOptionElement, groupDisabled?: boolean) {
     const row = {} as OptionRowData | OptGroupRowData;
     if (elm.tagName?.toLowerCase() === 'option') {
@@ -601,8 +604,7 @@ export class MultipleSelectInstance {
         this.dropElm.ariaExpanded = 'false';
       }
     } else {
-      this.virtualScroll?.destroy();
-      this.virtualScroll = null;
+      this.destroyVirtualScroll();
       if (this.ulElm) {
         emptyElement(this.ulElm);
         rows.forEach(itemRow => this.ulElm!.appendChild(convertItemRowToHtml(itemRow)));
@@ -614,6 +616,11 @@ export class MultipleSelectInstance {
     this.events(rebindControls);
 
     return rows;
+  }
+
+  private destroyVirtualScroll() {
+    this.virtualScroll?.destroy();
+    this.virtualScroll = null;
   }
 
   protected getEventTarget(e: Event & { target: HTMLElement }): HTMLElement {
@@ -2050,15 +2057,13 @@ export class MultipleSelectInstance {
             : undefined;
 
     emptyElement(this.elm);
-    this.virtualScroll?.destroy();
-    this.virtualScroll = null;
+    this.destroyVirtualScroll();
     this.ulElm?.remove();
     this.options.data = data;
     this.fromHtml = false;
     this.dropElm?.querySelector('.ms-loading')?.remove();
     this.dropElm?.querySelector('.ms-lazy-failed')?.remove();
-    this.initData();
-    this.initSelected(true);
+    this.initializeDataAndSelection();
 
     if (renderFilterAndSearchAll) {
       this.dropElm?.querySelectorAll('.ms-search, .ms-select-all, .ms-ok-button').forEach(elm => elm.remove());
