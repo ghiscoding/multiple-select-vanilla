@@ -9,6 +9,40 @@ afterEach(() => {
 });
 
 describe('multiple select', () => {
+  it('does not retain changing selection summaries in the decoded label cache', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const instance = multipleSelect('select', {
+      data: [
+        { text: 'A &amp; one', value: 'a' },
+        { text: 'B &amp; two', value: 'b' },
+        { text: 'C &amp; three', value: 'c' },
+      ],
+      minimumCountSelected: 10,
+      placeholder: 'Choose &amp; select',
+    }) as MultipleSelectInstance;
+    try {
+      const cache = (instance as any).decodedText as Map<string, string>;
+      expect(instance.getParentElement().querySelector('.ms-choice span')?.textContent).toBe('Choose & select');
+      const initialSize = cache.size;
+      for (const values of [
+        ['a', 'b'],
+        ['a', 'c'],
+        ['b', 'c'],
+        ['a', 'b', 'c'],
+      ]) {
+        instance.setSelects(values);
+        expect(instance.getParentElement().querySelector('.ms-choice span')?.textContent).toBe(
+          values.map(value => ({ a: 'A & one', b: 'B & two', c: 'C & three' })[value as 'a' | 'b' | 'c']).join(', '),
+        );
+      }
+      expect(cache.size).toBe(initialSize);
+      expect(cache.has('A &amp; one, B &amp; two')).toBe(false);
+      expect(cache.has('A &amp; one')).toBe(true);
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it('keeps option, optgroup, and Select All icons synchronized with selection', () => {
     document.body.innerHTML =
       '<select multiple><optgroup label="Group">\n<option selected value="a">A</option>\n<option value="b">B</option>\n</optgroup></select>';
