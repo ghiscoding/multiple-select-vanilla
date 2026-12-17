@@ -1559,7 +1559,8 @@ export class MultipleSelectInstance {
     if (this.isRenderAsHtml) {
       elmOrProp.innerHTML = (typeof this.options.sanitizer === 'function' ? this.options.sanitizer(value) : value) as unknown as string;
     } else {
-      elmOrProp.textContent = this.decodeText(value);
+      // Selection summaries change with each selection and should not fill the option label cache.
+      elmOrProp.textContent = elmOrProp === this.choiceElm?.firstElementChild ? htmlDecode(value) : this.decodeText(value);
     }
   }
 
