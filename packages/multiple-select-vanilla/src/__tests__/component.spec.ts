@@ -522,6 +522,60 @@ describe('multiple select', () => {
     expect(removeReplacementListener).toHaveBeenCalledWith('scroll', expect.any(Function), false);
   });
 
+  it.each([
+    { data: [{ text: 'Replacement', value: 'replacement' }], expectedText: 'Replacement', expectedValue: 'replacement' },
+    {
+      data: [
+        { text: 'Disabled', value: 'disabled', disabled: true },
+        { text: 'Enabled', value: 'enabled' },
+      ],
+      expectedText: 'Enabled',
+      expectedValue: 'enabled',
+    },
+  ])('reconciles the open keyboard highlight after setData', async ({ data, expectedText, expectedValue }) => {
+    document.body.innerHTML = '<select></select>';
+    const instance = multipleSelect('select', { data: ['A', 'B', 'C', 'D'] }) as MultipleSelectInstance;
+    let list = instance.getDropElement()!.querySelector('ul')!;
+    list.querySelectorAll('li[data-key]').forEach(mockScrollIntoView);
+
+    try {
+      await instance.open(null);
+      for (let index = 0; index < 3; index++) {
+        list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      }
+      expect(list.querySelector('li.highlighted')?.textContent).toBe('D');
+
+      instance.setData(data);
+      list = instance.getDropElement()!.querySelector('ul')!;
+
+      expect(list.querySelector('li.highlighted')?.textContent).toBe(expectedText);
+      expect((instance as any)._currentSelectedElm?.isConnected).toBe(true);
+      list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(instance.getSelects()).toEqual([expectedValue]);
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('clears a stale keyboard highlight when setData replaces options with an empty list', async () => {
+    document.body.innerHTML = '<select></select>';
+    const instance = multipleSelect('select', { data: ['A'] }) as MultipleSelectInstance;
+    let list = instance.getDropElement()!.querySelector('ul')!;
+    list.querySelectorAll('li[data-key]').forEach(mockScrollIntoView);
+
+    try {
+      await instance.open(null);
+      instance.setData([]);
+      list = instance.getDropElement()!.querySelector('ul')!;
+      expect((instance as any)._currentSelectedElm).toBeUndefined();
+      expect(list.querySelector('.highlighted')).toBeNull();
+      list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(instance.getSelects()).toEqual([]);
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it('clears the search and accepts filtered results after rebuilding the options', () => {
     document.body.innerHTML = '<select multiple></select>';
     const onFilterClear = vi.fn();

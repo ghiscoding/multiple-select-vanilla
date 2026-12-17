@@ -2019,6 +2019,9 @@ export class MultipleSelectInstance {
     this.dropElm?.querySelector('.ms-loading')?.remove();
     this.dropElm?.querySelector('.ms-lazy-failed')?.remove();
     this.initializeDataAndSelection();
+    this._currentSelectedElm = undefined;
+    this.lastFocusedItemKey = '';
+    this._currentHighlightIndex = -1;
 
     if (renderFilterAndSearchAll) {
       this.dropElm?.querySelectorAll('.ms-search, .ms-select-all, .ms-ok-button').forEach(elm => elm.remove());
@@ -2035,6 +2038,8 @@ export class MultipleSelectInstance {
     this.filterText = '';
     if (searchText.trim()) {
       this.filter(true);
+    } else if (this._isOpen) {
+      this.reconcileCurrentHighlight();
     }
     this.updateListVisibility();
 
