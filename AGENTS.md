@@ -74,6 +74,8 @@ Prefer the `:check` variants during validation. Do not apply repository-wide fix
 
 ### Tests and package validation
 
+- Delegate all test and benchmark execution, including reruns, to a lower-cost model such as GPT-6-Luna. If already using a lower-cost model, run them directly. Report any failures and skipped checks.
+
 - `pnpm test:unit:coverage`: run the library unit tests and enforce 100% line coverage.
 - `pnpm test:unit:types`: type-check library source and unit specs.
 - `pnpm test:e2e`: run the full Playwright suite. The demo must already be available at port 4000.

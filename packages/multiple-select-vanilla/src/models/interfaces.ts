@@ -15,22 +15,6 @@ export interface HtmlStruct {
   children?: HtmlStruct[];
 }
 
-export interface CachedOptionRow {
-  text: string;
-  value: OptionRowData['value'];
-  key?: string;
-  title: string;
-  classes?: string;
-  disabled?: boolean;
-  selected?: boolean | number;
-  level: number;
-  single: boolean | undefined;
-  singleRadio: boolean | undefined;
-  multiple: boolean | undefined;
-  selectItemName: string;
-  rows: HtmlStruct[];
-}
-
 export type CollectionData =
   { [value: string]: number | string | boolean } | Array<number | string | boolean | OptionRowData | OptionRowDivider | OptGroupRowData>;
 
