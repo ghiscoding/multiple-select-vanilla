@@ -1899,37 +1899,18 @@ export class MultipleSelectInstance {
   // value html, or text, default: 'value'
   getSelects<T extends 'text' | 'value'>(type: T = 'value' as T) {
     const values: Array<string | number | boolean> = [];
-    for (const row of this.data || []) {
-      if (isOptGroup(row)) {
-        let selectedChildren = 0;
-        let selectedLabels: string[] | undefined;
-        for (const child of row.children) {
-          if (!child?.selected) {
-            continue;
-          }
-          selectedChildren++;
-
-          if (type === 'value' || this.options.single) {
-            values.push(type === 'value' ? child._value || child[type] : child[type]);
-          } else {
-            (selectedLabels ??= []).push(child.text);
-          }
-        }
-
-        if (selectedChildren && type === 'text' && !this.options.single) {
-          values.push(['[', row.label, `: ${selectedLabels?.join(', ') ?? ''}`, ']'].join(''));
-        }
-      } else if (row.selected) {
-        values.push(type === 'value' ? row._value || row[type] : row[type]);
-      }
-    }
+    this.collectSelections(type === 'value' ? values : undefined, type === 'text' ? (values as string[]) : undefined);
     return values as T extends 'text' ? string[] : Array<string | number | boolean>;
   }
 
   private getSelectedValuesAndLabels() {
     const labels: string[] = [];
     const values: Array<string | number | boolean> = [];
+    this.collectSelections(values, labels);
+    return { labels, values };
+  }
 
+  private collectSelections(values?: Array<string | number | boolean>, labels?: string[]) {
     for (const row of this.data || []) {
       if (isOptGroup(row)) {
         let selectedLabels: string[] | undefined;
@@ -1937,23 +1918,19 @@ export class MultipleSelectInstance {
           if (!child?.selected) {
             continue;
           }
-          values.push(child._value || child.value);
-          if (this.options.single) {
-            labels.push(child.text);
-          } else {
-            (selectedLabels ??= []).push(child.text);
+          values?.push(child._value || child.value);
+          if (labels) {
+            (this.options.single ? labels : (selectedLabels ??= [])).push(child.text);
           }
         }
-        if (selectedLabels?.length) {
+        if (labels && selectedLabels?.length) {
           labels.push(['[', row.label, `: ${selectedLabels.join(', ')}`, ']'].join(''));
         }
       } else if (row.selected) {
-        values.push(row._value || row.value);
-        labels.push(row.text);
+        values?.push(row._value || row.value);
+        labels?.push(row.text);
       }
     }
-
-    return { labels, values };
   }
 
   setSelects(values: any[], type = 'value', ignoreTrigger = false) {
