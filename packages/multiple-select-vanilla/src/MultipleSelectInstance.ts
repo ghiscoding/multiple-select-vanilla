@@ -2400,7 +2400,9 @@ export class MultipleSelectInstance {
       contentWidth = this.options.minWidth;
     }
 
-    if (referenceWidth === '100%' || +referenceWidth < contentWidth) {
+    const referenceWidthPx = Number(referenceWidth);
+    const comparableWidth = Number.isNaN(referenceWidthPx) ? getComputedSize(dropElm, 'width') : referenceWidthPx;
+    if (referenceWidth === '100%' || comparableWidth < contentWidth) {
       dropElm.style.minWidth = 'auto';
       dropElm.style.width = `${contentWidth}px`;
     }
