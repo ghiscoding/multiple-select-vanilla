@@ -90,6 +90,45 @@ test('widths preserve CSS units and numeric option or dataset values use pixels'
   ]);
 });
 
+test('automatic dropdown sizing compares CSS widths in rendered pixels', async ({ page }) => {
+  const widths = await page.evaluate(async () => {
+    const { multipleSelect } = (window as any).auditLibrary;
+    document.body.style.width = '320px';
+    const style = document.createElement('style');
+    style.textContent = '.ms-drop ul li span { white-space: nowrap; }';
+    document.head.append(style);
+    const label = 'A very long option label that should widen the dropdown '.repeat(8);
+    const configs = [{ width: '12rem' }, { width: '200px' }, { width: '50%' }, { width: 240, dropWidth: 120 }];
+    const results = [];
+
+    for (const options of configs) {
+      const select = document.createElement('select');
+      select.multiple = true;
+      select.append(new Option(label, 'long'));
+      document.body.append(select);
+      const instance = multipleSelect(select, options);
+      const drop = instance.getDropElement()!;
+      await instance.open(null);
+      const beforeWidth = drop.getBoundingClientRect().width;
+      instance.close();
+      instance.getOptions(false).autoAdjustDropWidthByTextSize = true;
+      await instance.open(null);
+      results.push({ beforeWidth, afterWidth: drop.getBoundingClientRect().width, styleWidth: drop.style.width });
+      instance.destroy();
+      select.remove();
+    }
+
+    return results;
+  });
+
+  expect(widths.map(({ beforeWidth, afterWidth, styleWidth }) => afterWidth > beforeWidth && /^\d+(\.\d+)?px$/.test(styleWidth))).toEqual([
+    true,
+    true,
+    true,
+    true,
+  ]);
+});
+
 test('disabled group labels override group font weight and highlights override select-all hover', async ({ page }) => {
   await page.evaluate(() => {
     const { multipleSelect } = (window as any).auditLibrary;
