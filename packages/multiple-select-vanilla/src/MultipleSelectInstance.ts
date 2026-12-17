@@ -92,6 +92,9 @@ export class MultipleSelectInstance {
   protected _isLazyLoaded = false;
   private lazyDataRequestId = 0;
   protected isMoveUpRecalcRequired = false;
+  private originalParent: Node | null;
+  private originalNextSibling: Node | null;
+  private originalStyleAttribute: string | null;
   private decodedText = new Map<string, string>();
   private normalizedFilterText = new WeakMap<OptionRowData | OptGroupRowData, { original: string; normalized: string }>();
   private rowCache = new WeakMap<OptionRowData, { values: unknown[]; rows: HtmlStruct[] }>();
@@ -105,6 +108,9 @@ export class MultipleSelectInstance {
     protected elm: HTMLInputElement | HTMLSelectElement | HTMLSpanElement,
     options?: Partial<Omit<MultipleSelectOption, 'onHardDestroy' | 'onAfterHardDestroy'>>,
   ) {
+    this.originalParent = this.elm.parentNode;
+    this.originalNextSibling = this.elm.nextSibling;
+    this.originalStyleAttribute = typeof this.elm.getAttribute === 'function' ? this.elm.getAttribute('style') : null;
     this.options = { ...getDefaultOptions(), ...this.elm.dataset, ...options } as MultipleSelectOption;
     this._bindEventService = new BindingEventService({ distinctEvent: true });
   }
@@ -131,10 +137,16 @@ export class MultipleSelectInstance {
       if (hardDestroy) {
         this.options.onHardDestroy();
       }
-      if (this.elm.parentElement && this.parentElm.parentElement) {
-        this.elm.parentElement.insertBefore(this.elm, this.parentElm.parentElement!.firstChild);
+      if (this.originalParent) {
+        const nextSibling = this.originalNextSibling?.parentNode === this.originalParent ? this.originalNextSibling : null;
+        this.originalParent.insertBefore(this.elm, nextSibling);
       }
       this.elm.classList.remove('ms-offscreen');
+      if (this.originalStyleAttribute === null) {
+        this.elm.removeAttribute('style');
+      } else {
+        this.elm.setAttribute('style', this.originalStyleAttribute);
+      }
       window.clearTimeout(this.openDelayTimer);
       this.openDelayResolve?.();
       this.openDelayResolve = undefined;
@@ -156,6 +168,9 @@ export class MultipleSelectInstance {
 
       // on a hard destroy, we will also nullify all variables & call event so that _multipleSelect can also nullify its own instance
       if (hardDestroy) {
+        this.originalParent = null;
+        this.originalNextSibling = null;
+        this.originalStyleAttribute = null;
         this.options.onAfterHardDestroy?.();
         Object.keys(this.options).forEach(o => delete (this as any)[o]);
       }

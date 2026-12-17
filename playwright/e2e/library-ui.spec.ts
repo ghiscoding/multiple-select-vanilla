@@ -20,11 +20,15 @@ test.beforeEach(async ({ page }) => {
 test('native selects with inline dimensions stay hidden and recover their styles on destroy', async ({ page }) => {
   await page.evaluate(() => {
     const { multipleSelect } = (window as any).auditLibrary;
+    const before = document.createElement('div');
+    before.id = 'before-select';
     const select = document.createElement('select');
     select.id = 'styled-select';
-    select.style.cssText = 'width: 320px; height: 80px;';
+    select.style.cssText = 'display: inline-block; width: 320px; height: 80px;';
     select.append(new Option('One', '1'));
-    document.body.append(select);
+    const after = document.createElement('div');
+    after.id = 'after-select';
+    document.body.append(before, select, after);
     (window as any).styledSelect = multipleSelect(select, { width: 250 });
   });
 
@@ -32,7 +36,7 @@ test('native selects with inline dimensions stay hidden and recover their styles
   await expect(select).toBeHidden();
   await expect(page.locator('.ms-choice')).toBeVisible();
 
-  // The offscreen class must also clip the select if host code restores its display.
+  // The offscreen class must clip the select even if its display is changed while mounted.
   await select.evaluate(element => {
     element.style.display = 'block';
   });
@@ -40,11 +44,17 @@ test('native selects with inline dimensions stay hidden and recover their styles
   await expect(select).toHaveCSS('clip', 'rect(0px, 0px, 0px, 0px)');
   await expect(select).toHaveCSS('width', '1px');
   await expect(select).toHaveCSS('height', '1px');
+  await select.evaluate(element => {
+    element.style.display = 'none';
+  });
 
   await page.evaluate(() => (window as any).styledSelect.destroy());
   await expect(select).toBeVisible();
+  await expect(select).toHaveCSS('display', 'inline-block');
   await expect(select).toHaveCSS('width', '320px');
   await expect(select).toHaveCSS('height', '80px');
+  const siblingOrder = await page.locator('body').evaluate(element => Array.from(element.children, child => child.id));
+  expect(siblingOrder).toEqual(['before-select', 'styled-select', 'after-select']);
 });
 
 test('widths preserve CSS units and numeric option or dataset values use pixels', async ({ page }) => {
