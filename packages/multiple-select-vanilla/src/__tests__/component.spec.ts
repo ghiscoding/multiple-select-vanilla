@@ -441,6 +441,27 @@ describe('multiple select', () => {
   });
 
   it.each([
+    { label: 'spaced value', text: 'Spaced', value: 'a b' },
+    { label: 'Unicode value', text: 'Unicode', value: 'Café 雪' },
+    { label: 'percent value', text: 'Percent', value: '50%' },
+    { label: 'numeric value', text: 'Numeric', value: 42 },
+  ])('selects the original $label after filtered Enter', ({ text, value }) => {
+    document.body.innerHTML = '<select></select>';
+    const instance = multipleSelect('select', {
+      data: [{ text, value }],
+      single: true,
+      filter: true,
+      filterAcceptOnEnter: true,
+    }) as MultipleSelectInstance;
+    const search = instance.getDropElement()!.querySelector<HTMLInputElement>('.ms-search input')!;
+    search.value = text;
+    search.dispatchEvent(new KeyboardEvent('keyup', { key: 'x', code: 'KeyX' }));
+    search.dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter' }));
+    expect(instance.getSelects()).toEqual([value]);
+    instance.destroy();
+  });
+
+  it.each([
     { virtualScroll: false, count: 5, firstVisible: 'Item 0' },
     { virtualScroll: true, count: 300, firstVisible: 'Item 150' },
   ])('handles the end of infinite scrolling with virtualScroll=$virtualScroll', async ({ virtualScroll, count, firstVisible }) => {
@@ -953,12 +974,53 @@ describe('multiple select', () => {
     document.body.innerHTML = '<select multiple><option value="a">Alpha</option></select>';
     const onBeforeClick = vi.fn(() => false);
     const onClick = vi.fn();
-    const instance = multipleSelect('select', { onBeforeClick, onClick }) as MultipleSelectInstance;
+    const onChange = vi.fn();
+    const change = vi.fn();
+    const select = document.querySelector('select')!;
+    select.addEventListener('change', change);
+    const instance = multipleSelect('select', { onBeforeClick, onClick, onChange }) as MultipleSelectInstance;
     try {
-      instance.getDropElement()!.querySelector<HTMLInputElement>('input[data-key="option_0"]')!.click();
+      const input = instance.getDropElement()!.querySelector<HTMLInputElement>('input[data-key="option_0"]')!;
+      input.click();
       expect(instance.getSelects()).toEqual([]);
+      expect(input.checked).toBe(false);
+      expect(input.closest('li')?.ariaSelected).toBe('false');
+      expect(input.closest('li')?.querySelector('.ms-icon')?.className).toBe('ms-icon ms-icon-uncheck');
       expect(onBeforeClick).toHaveBeenCalledOnce();
       expect(onClick).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+      expect(change).not.toHaveBeenCalled();
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('restores the prior radio selection when onBeforeClick cancels a new choice', () => {
+    document.body.innerHTML = '<select><option selected value="a">Alpha</option><option value="b">Beta</option></select>';
+    const onBeforeClick = vi.fn(() => false);
+    const onClick = vi.fn();
+    const onChange = vi.fn();
+    const select = document.querySelector('select')!;
+    const change = vi.fn();
+    select.addEventListener('change', change);
+    const instance = multipleSelect('select', { singleRadio: true, onBeforeClick, onClick, onChange }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const alpha = drop.querySelector<HTMLInputElement>('input[data-key="option_0"]')!;
+    const beta = drop.querySelector<HTMLInputElement>('input[data-key="option_1"]')!;
+
+    try {
+      beta.click();
+      expect(instance.getSelects()).toEqual(['a']);
+      expect(alpha.checked).toBe(true);
+      expect(beta.checked).toBe(false);
+      expect(alpha.closest('li')?.ariaSelected).toBe('true');
+      expect(beta.closest('li')?.ariaSelected).toBe('false');
+      expect(alpha.closest('li')?.querySelector('.ms-icon')?.className).toBe('ms-icon ms-icon-radio');
+      expect(beta.closest('li')?.querySelector('.ms-icon')?.className).toBe('ms-icon ms-icon-uncheck');
+      expect(onBeforeClick).toHaveBeenCalledOnce();
+      expect(onClick).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+      expect(change).not.toHaveBeenCalled();
     } finally {
       instance.destroy();
     }
