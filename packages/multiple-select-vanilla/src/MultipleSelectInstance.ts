@@ -1663,14 +1663,24 @@ export class MultipleSelectInstance {
             closestLiElm.classList.add('selected');
             closestLiElm.ariaSelected = 'true';
             if (iconDivElm) {
-              iconDivElm.className = selectionIconClass(true, inputElm.type === 'radio' ? 'radio' : 'check');
+              const iconClass = selectionIconClass(true, inputElm.type === 'radio' ? 'radio' : 'check');
+              if (iconDivElm.className !== iconClass) {
+                iconDivElm.className = iconClass;
+              }
             }
           } else if (!row.selected) {
-            closestLiElm.classList.remove('selected');
-            closestLiElm.ariaSelected = 'false';
+            if (closestLiElm.classList.contains('selected')) {
+              closestLiElm.classList.remove('selected');
+            }
+            if (closestLiElm.ariaSelected !== 'false') {
+              closestLiElm.ariaSelected = 'false';
+            }
             if (iconDivElm) {
               const partial = 'children' in row && (row as OptGroupRowData).children.some(child => child?.selected);
-              iconDivElm.className = selectionIconClass(false, 'check', partial ? 'partial-group' : undefined);
+              const iconClass = selectionIconClass(false, 'check', partial ? 'partial-group' : undefined);
+              if (iconDivElm.className !== iconClass) {
+                iconDivElm.className = iconClass;
+              }
             }
           }
         }
@@ -1694,9 +1704,12 @@ export class MultipleSelectInstance {
 
   private syncSelectAll() {
     if (this.selectAllElm) {
-      this.selectAllElm.ariaChecked = String(this.isAllSelected);
+      const ariaChecked = String(this.isAllSelected);
+      if (this.selectAllElm.ariaChecked !== ariaChecked) {
+        this.selectAllElm.ariaChecked = ariaChecked;
+      }
       const icon = this.selectAllElm.parentElement?.querySelector('div');
-      if (icon) {
+      if (icon && icon.className !== this.selectAllIconClass) {
         icon.className = this.selectAllIconClass;
       }
       this.selectAllElm.checked = this.isAllSelected;

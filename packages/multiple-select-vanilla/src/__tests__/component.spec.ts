@@ -9,6 +9,37 @@ afterEach(() => {
 });
 
 describe('multiple select', () => {
+  it('updates only changed selection attributes and repairs externally modified icons', () => {
+    document.body.innerHTML =
+      '<select multiple><option value="a">A</option><option value="b">B</option><option value="c">C</option></select>';
+    const select = document.querySelector('select')!;
+    const change = vi.fn();
+    select.addEventListener('change', change);
+    const instance = multipleSelect(select) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const unchanged = drop.querySelector<HTMLElement>('li[data-key="option_2"]')!;
+    const icon = unchanged.querySelector<HTMLElement>('.ms-icon')!;
+    const observer = new MutationObserver(() => {});
+    observer.observe(unchanged, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-selected'] });
+    try {
+      instance.check('a');
+      expect(instance.getSelects()).toEqual(['a']);
+      expect(change).toHaveBeenCalledOnce();
+      expect(observer.takeRecords()).toHaveLength(0);
+
+      icon.className = 'externally-modified';
+      unchanged.ariaSelected = 'true';
+      observer.takeRecords();
+      instance.check('b');
+      expect(icon.className).toBe('ms-icon ms-icon-uncheck');
+      expect(unchanged.ariaSelected).toBe('false');
+      expect(change).toHaveBeenCalledTimes(2);
+    } finally {
+      observer.disconnect();
+      instance.destroy();
+    }
+  });
+
   it('does not retain changing selection summaries in the decoded label cache', () => {
     document.body.innerHTML = '<select multiple></select>';
     const instance = multipleSelect('select', {
