@@ -729,3 +729,96 @@ test('canceled clicks restore controls, filtered Enter selects encoded values, a
     escapeState: { closeCalls: 1, display: 'none', focusRestored: true },
   });
 });
+
+test('filtering keeps the keyboard target live and creates accurate virtual group state', async ({ page }) => {
+  const highlight = await page.evaluate(async () => {
+    const { multipleSelect } = (window as any).auditLibrary;
+    const select = document.createElement('select');
+    select.innerHTML = '<option value="1">One</option><option value="2">Two</option>';
+    document.body.append(select);
+    const instance = multipleSelect(select, { filter: true });
+    await instance.open(null);
+    const drop = instance.getDropElement();
+    const list = drop.querySelector('ul');
+    const search = drop.querySelector('.ms-search input');
+    const initialKey = list.querySelector('li.highlighted')?.dataset.key;
+    search.value = 'Two';
+    search.dispatchEvent(new KeyboardEvent('keyup', { key: 't', code: 'KeyT' }));
+    const highlighted = list.querySelector('li.highlighted');
+    const highlightedKey = highlighted?.dataset.key;
+    const highlightIndex = instance._currentHighlightIndex;
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    const selected = instance.getSelects();
+    search.value = 'missing';
+    search.dispatchEvent(new KeyboardEvent('keyup', { key: 'm', code: 'KeyM' }));
+    const emptyHighlight = {
+      selected: instance._currentSelectedElm !== undefined,
+      index: instance._currentHighlightIndex,
+      key: instance.lastFocusedItemKey,
+    };
+    instance.destroy();
+    return { initialKey, highlightedKey, highlightIndex, selected, emptyHighlight };
+  });
+  expect(highlight).toEqual({
+    initialKey: 'option_0',
+    highlightedKey: 'option_1',
+    highlightIndex: 0,
+    selected: ['2'],
+    emptyHighlight: { selected: false, index: -1, key: '' },
+  });
+
+  const virtualGroup = await page.evaluate(async () => {
+    const { multipleSelect } = (window as any).auditLibrary;
+    const select = document.createElement('select');
+    select.multiple = true;
+    document.body.append(select);
+    const options = Array.from({ length: 220 }, (_, index) => ({ text: `X ${index}`, value: String(index), selected: true }));
+    options.push({
+      type: 'optgroup',
+      label: 'Group',
+      children: [
+        { text: 'X selected', value: 'selected', selected: true },
+        { text: 'Y unselected', value: 'unselected' },
+      ],
+    } as any);
+    const order: string[] = [];
+    const instance = multipleSelect(select, {
+      data: options,
+      filter: true,
+      onCheckAll: () => order.push('checkAll'),
+      onChange: (event: any) => order.push(`change:${event.eventName}`),
+      onFilter: (value: string) => order.push(`filter:${value}`),
+    });
+    await instance.open(null);
+    order.length = 0;
+    const drop = instance.getDropElement();
+    const list = drop.querySelector('ul');
+    const search = drop.querySelector('.ms-search input');
+    const group = instance.getData()[220];
+    search.value = 'X';
+    search.dispatchEvent(new KeyboardEvent('keyup', { key: 'x', code: 'KeyX' }));
+    list.scrollTop = list.scrollHeight;
+    list.dispatchEvent(new Event('scroll'));
+    const groupAfterFilter = {
+      selected: group.selected,
+      ariaSelected: list.querySelector(`li[data-key="${group._key}"]`)?.getAttribute('aria-selected'),
+    };
+    const callbackOrder = order.slice();
+
+    search.value = '';
+    search.dispatchEvent(new KeyboardEvent('keyup', { key: 'Backspace', code: 'Backspace' }));
+    list.scrollTop = list.scrollHeight;
+    list.dispatchEvent(new Event('scroll'));
+    const groupAfterClear = {
+      selected: group.selected,
+      ariaSelected: list.querySelector(`li[data-key="${group._key}"]`)?.getAttribute('aria-selected'),
+    };
+    instance.destroy();
+    return { groupAfterFilter, callbackOrder, groupAfterClear };
+  });
+  expect(virtualGroup).toEqual({
+    groupAfterFilter: { selected: true, ariaSelected: 'true' },
+    callbackOrder: ['checkAll', 'change:onCheckAll', 'filter:X'],
+    groupAfterClear: { selected: false, ariaSelected: 'false' },
+  });
+});

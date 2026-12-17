@@ -650,4 +650,55 @@ describe('component setup and lifecycle coverage', () => {
     expect(onClose).not.toHaveBeenCalled();
     instance.destroy();
   });
+
+  it('reconciles the keyboard highlight after filtering and clears it for no matches', async () => {
+    document.body.innerHTML = '<select><option value="1">One</option><option value="2">Two</option></select>';
+    const instance = multipleSelect('select', { filter: true }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const list = drop.querySelector('ul')!;
+    const search = drop.querySelector<HTMLInputElement>('.ms-search input')!;
+    await instance.open(null);
+    expect(list.querySelector<HTMLLIElement>('li.highlighted')?.dataset.key).toBe('option_0');
+
+    search.value = 'Two';
+    search.dispatchEvent(new KeyboardEvent('keyup', { key: 't', code: 'KeyT' }));
+    const highlighted = list.querySelector<HTMLLIElement>('li.highlighted');
+    expect(highlighted?.dataset.key).toBe('option_1');
+    expect((instance as any)._currentSelectedElm).toBe(highlighted);
+    expect((instance as any)._currentHighlightIndex).toBe(0);
+
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(instance.getSelects()).toEqual(['2']);
+
+    search.value = 'missing';
+    search.dispatchEvent(new KeyboardEvent('keyup', { key: 'm', code: 'KeyM' }));
+    expect((instance as any)._currentSelectedElm).toBeUndefined();
+    expect((instance as any)._currentHighlightIndex).toBe(-1);
+    expect((instance as any).lastFocusedItemKey).toBe('');
+    instance.destroy();
+  });
+
+  it('recalculates optgroup state before creating filtered virtual rows', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const options = Array.from({ length: 220 }, (_, index) => ({ text: `X ${index}`, value: String(index) }));
+    options.push({
+      type: 'optgroup' as const,
+      label: 'Group',
+      children: [
+        { text: 'X selected', value: 'selected', selected: true },
+        { text: 'Y unselected', value: 'unselected' },
+      ],
+    } as any);
+    const instance = multipleSelect('select', { data: options, filter: true }) as MultipleSelectInstance;
+    const group = (instance.getData() as any[])[220];
+    const search = instance.getDropElement()!.querySelector<HTMLInputElement>('.ms-search input')!;
+    search.value = 'X';
+    search.dispatchEvent(new KeyboardEvent('keyup', { key: 'x', code: 'KeyX' }));
+
+    const virtualRows = (instance as any).virtualScroll.rows as Array<{ props?: { dataset?: { key?: string }; ariaSelected?: string } }>;
+    const groupRow = virtualRows.find(row => row.props?.dataset?.key === group._key);
+    expect(group.selected).toBe(true);
+    expect(groupRow?.props?.ariaSelected).toBe('true');
+    instance.destroy();
+  });
 });
