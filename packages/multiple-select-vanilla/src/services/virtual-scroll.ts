@@ -139,7 +139,8 @@ export class VirtualScroll {
     const bottomOffset = Math.max((rows.length - end) * this.itemHeight!, 0);
     const thisRows: HtmlStruct[] = [];
     const rowsAbove = topOffset < 1 ? start + 1 : start;
-    for (let i = start; i < end; i++) {
+    const availableEnd = Math.min(end, rows.length);
+    for (let i = start; i < availableEnd; i++) {
       rows[i] && thisRows.push(rows[i]);
     }
 
