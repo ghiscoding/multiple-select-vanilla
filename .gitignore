@@ -29,6 +29,7 @@ playwright-report
 test-results
 /playwright/.cache
 coverage/
+test-report.junit.xml
 
 # misc
 tsconfig.tsbuildinfo
