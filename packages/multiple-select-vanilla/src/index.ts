@@ -1,5 +1,17 @@
 export { MultipleSelectInstance } from './MultipleSelectInstance.js';
-export type * from './models/interfaces.js';
+export type {
+  CollectionData,
+  HtmlStruct,
+  InferDOMType,
+  LabelFilter,
+  OptGroupRowData,
+  OptionDataObject,
+  OptionRowData,
+  OptionRowDivider,
+  TextFilter,
+  VirtualCache,
+  VirtualScrollOption,
+} from './models/interfaces.js';
 export type * from './models/locale.interface.js';
 export type * from './models/multipleSelectOption.interface.js';
 export { multipleSelect } from './multiple-select.js';

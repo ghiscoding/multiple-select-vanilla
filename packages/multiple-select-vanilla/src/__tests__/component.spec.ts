@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { locales } from '../locales/all-locales.js';
 import type { CollectionData } from '../models/interfaces.js';
 import { multipleSelect } from '../multiple-select.js';
-import type { MultipleSelectInstance } from '../MultipleSelectInstance.js';
+import { MultipleSelectInstance } from '../MultipleSelectInstance.js';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -349,6 +349,91 @@ describe('multiple select', () => {
       Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
       height.mockRestore();
       rect.mockRestore();
+    }
+  });
+
+  it('refreshes only changed cached rows and keeps offscreen virtual selections current', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const rowHeight = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20);
+    const data = Array.from({ length: 600 }, (_, index) => ({ text: `Item ${index}`, value: String(index) }));
+    const instance = multipleSelect('select', { data, virtualScroll: true }) as MultipleSelectInstance;
+    const initListItem = vi.spyOn(MultipleSelectInstance.prototype as any, 'initListItem');
+    const list = instance.getDropElement()!.querySelector('ul')!;
+
+    try {
+      const virtualRows = (instance as any).virtualScroll.rows as Array<{ props?: { dataset?: { key?: string } } }>;
+      instance.check('500');
+      expect(initListItem).toHaveBeenCalledTimes(1);
+      expect(virtualRows[500].props?.dataset?.key).toBe('option_500');
+
+      list.scrollTop = 9000;
+      list.dispatchEvent(new Event('scroll'));
+      const selectedRow = list.querySelector<HTMLLIElement>('li[data-key="option_500"]');
+      expect(selectedRow?.getAttribute('aria-selected')).toBe('true');
+      expect(selectedRow?.querySelector<HTMLInputElement>('input')?.checked).toBe(true);
+      expect(selectedRow?.querySelector('.ms-icon')?.className).toBe('ms-icon ms-icon-check');
+    } finally {
+      initListItem.mockRestore();
+      instance.destroy();
+      rowHeight.mockRestore();
+    }
+  });
+
+  it('rebuilds virtual rows when the list shape or data order changes', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const data = Array.from({ length: 220 }, (_, index) => ({ text: `Item ${index}`, value: String(index) }));
+    const instance = multipleSelect('select', { data, virtualScroll: true }) as MultipleSelectInstance;
+
+    try {
+      instance.getOptions(false).infiniteScroll = true;
+      instance.check('0');
+      let virtualRows = (instance as any).virtualScroll.rows as Array<{ props?: { className?: string; dataset?: { key?: string } } }>;
+      expect(virtualRows.some(row => row.props?.className === 'ms-infinite-option')).toBe(true);
+
+      (instance as any).data.reverse();
+      instance.check('1');
+      virtualRows = (instance as any).virtualScroll.rows;
+      expect(virtualRows[0].props?.dataset?.key).toBe('option_219');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('keeps virtual optgroup rows on the full rebuild path', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const data = [
+      ...Array.from({ length: 200 }, (_, index) => ({ text: `Item ${index}`, value: String(index) })),
+      { type: 'optgroup', label: 'Empty', children: [] },
+    ] as any;
+    const instance = multipleSelect('select', { data, virtualScroll: true }) as MultipleSelectInstance;
+
+    try {
+      instance.check('0');
+      const virtualRows = (instance as any).virtualScroll.rows as Array<{ props?: { dataset?: { key?: string } } }>;
+      expect(virtualRows.some(row => row.props?.dataset?.key === 'group_200')).toBe(true);
+      expect(instance.getSelects()).toEqual(['0']);
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('preserves sanitizer calls while refreshing virtual HTML labels', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const data = Array.from({ length: 210 }, (_, index) => ({ text: `Item ${index}`, value: String(index) }));
+    const sanitizer = vi.fn((html: string) => html);
+    const instance = multipleSelect('select', {
+      data,
+      virtualScroll: true,
+      renderOptionLabelAsHtml: true,
+      sanitizer,
+    }) as MultipleSelectInstance;
+    const callsBeforeSelection = sanitizer.mock.calls.length;
+
+    try {
+      instance.check('0');
+      expect(sanitizer.mock.calls.length - callsBeforeSelection).toBeGreaterThanOrEqual(data.length);
+    } finally {
+      instance.destroy();
     }
   });
 
