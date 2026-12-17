@@ -607,6 +607,40 @@ describe('multiple select', () => {
     instance.destroy();
   });
 
+  it('releases clear-search icon listeners when setData rebuilds filter controls', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const onFilterClear = vi.fn();
+    const instance = multipleSelect('select', {
+      data: ['Apple'],
+      filter: true,
+      showSearchClear: true,
+      onFilterClear,
+    }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const firstIcon = drop.querySelector<HTMLElement>('.ms-search .ms-icon-close')!;
+
+    try {
+      instance.setData(['Apricot'], true);
+      const secondIcon = drop.querySelector<HTMLElement>('.ms-search .ms-icon-close')!;
+      expect(secondIcon).not.toBe(firstIcon);
+
+      instance.setData(['Avocado'], true);
+      const currentIcon = drop.querySelector<HTMLElement>('.ms-search .ms-icon-close')!;
+      expect(currentIcon).not.toBe(secondIcon);
+      drop.querySelectorAll('li[data-key]').forEach(mockScrollIntoView);
+      mockScrollIntoView(drop.querySelector('.ms-select-all')!);
+
+      firstIcon.click();
+      secondIcon.click();
+      expect(onFilterClear).not.toHaveBeenCalled();
+
+      currentIcon.click();
+      expect(onFilterClear).toHaveBeenCalledOnce();
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it.each([
     { label: 'spaced value', text: 'Spaced', value: 'a b' },
     { label: 'Unicode value', text: 'Unicode', value: 'Café 雪' },
