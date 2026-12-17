@@ -4,10 +4,9 @@ import { locales } from '../locales/all-locales.js';
 import type { CollectionData } from '../models/interfaces.js';
 import { multipleSelect } from '../multiple-select.js';
 import { MultipleSelectInstance } from '../MultipleSelectInstance.js';
+import { cleanupTestDOM, mockScrollIntoView } from './test-helpers.js';
 
-afterEach(() => {
-  document.body.replaceChildren();
-});
+afterEach(cleanupTestDOM);
 
 describe('multiple select', () => {
   it('updates only changed selection attributes and repairs externally modified icons', () => {
@@ -204,7 +203,7 @@ describe('multiple select', () => {
     const drop = instance.getDropElement()!;
     const list = drop.querySelector('ul')!;
     const option = list.querySelector<HTMLLIElement>('li[data-key]')!;
-    option.scrollIntoView = vi.fn();
+    mockScrollIntoView(option);
     list.style.paddingLeft = '0px';
     Object.defineProperty(option.querySelector('label span'), 'offsetWidth', { value: 90 });
 
@@ -241,7 +240,7 @@ describe('multiple select', () => {
     const drop = instance.getDropElement()!;
     const list = drop.querySelector('ul')!;
     const selectAll = drop.querySelector<HTMLElement>('.ms-select-all')!;
-    selectAll.scrollIntoView = vi.fn();
+    mockScrollIntoView(selectAll);
     Object.defineProperty(selectAll.querySelector('span'), 'clientWidth', { value: config.selectAllWidth });
     Object.defineProperties(list, { clientHeight: { value: 50 }, scrollHeight: { value: 100 } });
     const scrollbar = vi.spyOn(instance, 'getScrollbarWidth').mockReturnValue(15);
@@ -283,7 +282,7 @@ describe('multiple select', () => {
     }) as MultipleSelectInstance;
     const list = instance.getDropElement()!.querySelector('ul')!;
     for (const row of list.querySelectorAll('li[data-key]')) {
-      row.scrollIntoView = vi.fn();
+      mockScrollIntoView(row);
     }
     const arrowDown = () => list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     try {
@@ -311,7 +310,7 @@ describe('multiple select', () => {
     const clusterBoundary = 150 * rowHeight;
     const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(rowHeight);
     const rect = vi.spyOn(HTMLLIElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, rowHeight));
-    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+    mockScrollIntoView(HTMLElement.prototype);
     const instance = multipleSelect('select', {
       data: Array.from({ length: 300 }, (_, i) => ({ text: `Item ${i}`, value: i, disabled: disabled && i === 150 })),
       virtualScroll: true,
@@ -346,7 +345,6 @@ describe('multiple select', () => {
       expect(Number(highlighted!.dataset.key?.split('_')[1])).toBeLessThan(150);
     } finally {
       instance.destroy();
-      Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
       height.mockRestore();
       rect.mockRestore();
     }
@@ -443,7 +441,7 @@ describe('multiple select', () => {
     const drop = instance.getDropElement()!;
     const list = drop.querySelector('ul')!;
     for (const row of list.querySelectorAll('li[data-key]')) {
-      row.scrollIntoView = vi.fn();
+      mockScrollIntoView(row);
     }
     await instance.open(null);
     const query = vi.spyOn(drop, 'querySelectorAll');
@@ -536,7 +534,7 @@ describe('multiple select', () => {
     const drop = instance.getDropElement()!;
     const search = drop.querySelector<HTMLInputElement>('.ms-search input')!;
     const selectAll = drop.querySelector<HTMLElement>('.ms-select-all')!;
-    selectAll.scrollIntoView = vi.fn();
+    mockScrollIntoView(selectAll);
     search.value = 'missing';
     search.dispatchEvent(new KeyboardEvent('keyup'));
     drop.querySelector<HTMLElement>('.ms-search .ms-icon-close')!.click();
@@ -583,7 +581,7 @@ describe('multiple select', () => {
     const scrollHeight = (count + 1) * rowHeight;
     vi.useFakeTimers();
     const rowHeightMock = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(rowHeight);
-    Object.defineProperty(HTMLLIElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+    mockScrollIntoView(HTMLLIElement.prototype);
     const instance = multipleSelect('select', {
       data: Array.from({ length: count }, (_, i) => `Item ${i}`),
       infiniteScroll: true,
@@ -615,7 +613,6 @@ describe('multiple select', () => {
       }
     } finally {
       instance.destroy();
-      Reflect.deleteProperty(HTMLLIElement.prototype, 'scrollIntoView');
       rowHeightMock.mockRestore();
       vi.useRealTimers();
     }
@@ -827,11 +824,17 @@ describe('multiple select', () => {
     }) as MultipleSelectInstance;
     try {
       const group = (instance.getData() as any[])[0];
-      group.children = Array.from({ length: 150000 }, () => group.children[0]);
+      const first = { text: 'First', value: 'first', visible: true };
+      const middle = group.children[0];
+      const last = { text: 'Last', value: 'last', visible: true };
+      group.children = Array.from({ length: 150000 }, (_, index) => (index === 0 ? first : index === 149999 ? last : middle));
       const rows = (instance as any).getListRows();
       expect(rows).toHaveLength(150002);
       expect(rows[0].children[0].children[1].props.textContent).toBe('Large');
-      expect(rows[150000].children[0].children[1].props.textContent).toBe('Item');
+      const inputValue = (row: any) => row.children[0].children[0].children[0].props.value;
+      expect(inputValue(rows[1])).toBe('first');
+      expect(inputValue(rows[75000])).toBe('item');
+      expect(inputValue(rows[150000])).toBe('last');
       expect(rows[150001].props.className).toBe('ms-no-results');
     } finally {
       instance.destroy();
@@ -1047,7 +1050,7 @@ describe('multiple select', () => {
 
   it('opens, closes and tears down its dropdown', async () => {
     document.body.innerHTML = '<select><option>A</option></select>';
-    Element.prototype.scrollIntoView = vi.fn();
+    mockScrollIntoView(Element.prototype);
     const instance = multipleSelect('select', { navigationHighlight: false }) as MultipleSelectInstance;
     await instance.open(null);
     expect(instance.getDropElement()!.style.display).toBe('block');
@@ -1141,8 +1144,7 @@ describe('multiple select', () => {
 
   it('loads lazy data synchronously without leaving the loading state', async () => {
     document.body.innerHTML = '<select></select>';
-    const originalScrollIntoView = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
-    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+    mockScrollIntoView(HTMLElement.prototype);
     const instance = multipleSelect('select', {
       lazyData: resolve => resolve([{ text: 'Loaded synchronously', value: 'loaded' }]),
     }) as MultipleSelectInstance;
@@ -1155,11 +1157,6 @@ describe('multiple select', () => {
       expect(instance.getDataLength()).toBe(1);
     } finally {
       instance.destroy();
-      if (originalScrollIntoView) {
-        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView);
-      } else {
-        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
-      }
     }
   });
 

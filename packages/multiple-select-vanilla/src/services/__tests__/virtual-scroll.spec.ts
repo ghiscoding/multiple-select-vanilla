@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { HtmlStruct } from '../models/interfaces.js';
-import { VirtualScroll } from '../services/virtual-scroll.js';
+import type { HtmlStruct } from '../../models/interfaces.js';
+import { VirtualScroll } from '../virtual-scroll.js';
 
 afterEach(() => {
   vi.restoreAllMocks();

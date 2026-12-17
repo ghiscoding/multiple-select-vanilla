@@ -74,6 +74,8 @@ Prefer the `:check` variants during validation. Do not apply repository-wide fix
 
 ### Tests and package validation
 
+- `pnpm test:unit:coverage`: run the library unit tests and enforce 100% line coverage.
+- `pnpm test:unit:types`: type-check library source and unit specs.
 - `pnpm test:e2e`: run the full Playwright suite. The demo must already be available at port 4000.
 - `pnpm test:e2e playwright/e2e/<spec>.spec.ts`: run a targeted Playwright spec through the existing root script.
 - `pnpm test:e2e:ui`: open Playwright UI mode.
@@ -93,12 +95,14 @@ Prefer the `:check` variants during validation. Do not apply repository-wide fix
 1. `pnpm install`
 2. `pnpm biome:lint:check`
 3. `pnpm biome:format:check`
-4. `pnpm build:lib`
-5. `pnpm test:security`
-6. `pnpm build:demo`
-7. `pnpm exec playwright install chromium`
-8. Start `pnpm serve:demo` in the background
-9. `pnpm test:e2e`
+4. `pnpm test:unit:coverage`
+5. `pnpm test:unit:types`
+6. `pnpm build:lib`
+7. `pnpm test:security`
+8. `pnpm build:demo`
+9. `pnpm exec playwright install chromium`
+10. Start `pnpm serve:demo` in the background
+11. `pnpm test:e2e`
 
 Use this sequence before handoff when a change is broad, release-sensitive, or likely to affect CI. The Playwright workflow publishes JUnit XML from `playwright-report`, so do not change reporter paths without updating the workflow that uploads and publishes test results.
 
@@ -112,6 +116,13 @@ For a library TypeScript change, run at minimum:
 pnpm biome:lint:check
 pnpm biome:format:check
 pnpm exec tsc --noEmit --incremental false -p packages/multiple-select-vanilla/tsconfig.json
+```
+
+For unit spec or test TypeScript configuration changes, also run:
+
+```sh
+pnpm test:unit:types
+pnpm test:unit:coverage
 ```
 
 After every behavioral change, run the most relevant Playwright specification. Start the development environment in another terminal if necessary:

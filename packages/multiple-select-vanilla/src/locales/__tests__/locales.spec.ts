@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { locales } from '../locales/all-locales.js';
+import { locales } from '../all-locales.js';
 
 describe('bundled locales', () => {
   it.each(Object.entries(locales))('provides all message formatters for %s', (_key, locale) => {
