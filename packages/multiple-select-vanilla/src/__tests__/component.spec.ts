@@ -824,6 +824,131 @@ describe('multiple select', () => {
     }
   });
 
+  it('loads lazy data synchronously without leaving the loading state', async () => {
+    document.body.innerHTML = '<select></select>';
+    const originalScrollIntoView = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+    const instance = multipleSelect('select', {
+      lazyData: resolve => resolve([{ text: 'Loaded synchronously', value: 'loaded' }]),
+    }) as MultipleSelectInstance;
+    try {
+      await instance.open(null);
+      const drop = instance.getDropElement()!;
+      expect(drop.querySelector('.ms-loading')).toBeNull();
+      expect(drop.querySelector('.ms-lazy-failed')).toBeNull();
+      expect(drop.querySelector('li[data-key]')?.textContent).toContain('Loaded synchronously');
+      expect(instance.getDataLength()).toBe(1);
+    } finally {
+      instance.destroy();
+      if (originalScrollIntoView) {
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView);
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+      }
+    }
+  });
+
+  it('keeps a synchronous lazy-load rejection visible instead of replacing it with loading', async () => {
+    document.body.innerHTML = '<select></select>';
+    const instance = multipleSelect('select', {
+      lazyData: (_resolve, reject) => reject('Synchronous failure'),
+    }) as MultipleSelectInstance;
+    try {
+      await instance.open(null);
+      const drop = instance.getDropElement()!;
+      expect(drop.querySelector('.ms-loading')).toBeNull();
+      expect(drop.querySelector('.ms-lazy-failed span')?.textContent).toBe('Synchronous failure');
+      expect(drop.querySelector<HTMLElement>('.ms-no-results')?.style.display).not.toBe('block');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('ignores lazy callbacks after data is replaced and removes the old loading state', async () => {
+    document.body.innerHTML = '<select></select>';
+    let resolveData: ((data: CollectionData) => void) | undefined;
+    let rejectData: ((error?: string) => void) | undefined;
+    const instance = multipleSelect('select', {
+      lazyData: (resolve, reject) => {
+        resolveData = resolve;
+        rejectData = reject;
+      },
+    }) as MultipleSelectInstance;
+    try {
+      await instance.open(null);
+      instance.setData([{ text: 'Manual data', value: 'manual', selected: true }]);
+      resolveData!([{ text: 'Stale data', value: 'stale', selected: true }]);
+      rejectData!('Stale failure');
+
+      const drop = instance.getDropElement()!;
+      expect(instance.getSelects()).toEqual(['manual']);
+      expect(drop.querySelector('li[data-key]')?.textContent).toContain('Manual data');
+      expect(drop.querySelector('.ms-loading')).toBeNull();
+      expect(drop.querySelector('.ms-lazy-failed')).toBeNull();
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('ignores a lazy result after destruction and remount on the same native select', async () => {
+    const select = document.createElement('select');
+    select.multiple = true;
+    document.body.append(select);
+    let resolveStaleData: ((data: CollectionData) => void) | undefined;
+    const oldInstance = multipleSelect(select, {
+      lazyData: resolve => {
+        resolveStaleData = resolve;
+      },
+    }) as MultipleSelectInstance;
+    await oldInstance.open(null);
+    oldInstance.destroy();
+
+    select.innerHTML = '<option selected value="live">Live data</option>';
+    const change = vi.fn();
+    select.addEventListener('change', change);
+    const currentInstance = multipleSelect(select) as MultipleSelectInstance;
+    try {
+      expect(() => resolveStaleData!([{ text: 'Stale data', value: 'stale', selected: true }])).not.toThrow();
+      expect(select.options).toHaveLength(1);
+      expect(select.options[0].value).toBe('live');
+      expect(currentInstance.getSelects()).toEqual(['live']);
+      expect(currentInstance.getDropElement()?.querySelector('li[data-key]')?.textContent).toContain('Live data');
+      expect(change).not.toHaveBeenCalled();
+    } finally {
+      currentInstance.destroy();
+    }
+  });
+
+  it('ignores an earlier lazy rejection when a newer request is pending', async () => {
+    document.body.innerHTML = '<select></select>';
+    const requests: Array<{
+      resolve: (data: CollectionData) => void;
+      reject: (error?: string) => void;
+    }> = [];
+    const instance = multipleSelect('select', {
+      lazyData: (resolve, reject) => requests.push({ resolve, reject }),
+    }) as MultipleSelectInstance;
+    try {
+      await instance.open(null);
+      instance.close('toggle.close');
+      await instance.open(null);
+      const drop = instance.getDropElement()!;
+      expect(requests).toHaveLength(2);
+
+      requests[0].reject('Stale failure');
+      expect(drop.querySelector('.ms-loading')).not.toBeNull();
+      expect(drop.querySelector('.ms-lazy-failed')).toBeNull();
+
+      requests[1].resolve([{ text: 'Current data', value: 'current' }]);
+      expect(drop.querySelector('.ms-loading')).toBeNull();
+      expect(drop.querySelector('.ms-lazy-failed')).toBeNull();
+      expect(drop.querySelector('li[data-key]')?.textContent).toContain('Current data');
+      expect(instance.getDataLength()).toBe(1);
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it('does not select an option when onBeforeClick cancels it', () => {
     document.body.innerHTML = '<select multiple><option value="a">Alpha</option></select>';
     const onBeforeClick = vi.fn(() => false);

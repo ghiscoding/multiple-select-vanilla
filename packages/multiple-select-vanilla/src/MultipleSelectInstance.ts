@@ -90,6 +90,7 @@ export class MultipleSelectInstance {
   protected _currentHighlightIndex = -1;
   protected _currentSelectedElm?: HTMLLIElement | HTMLDivElement;
   protected _isLazyLoaded = false;
+  private lazyDataRequestId = 0;
   protected isMoveUpRecalcRequired = false;
   private decodedText = new Map<string, string>();
   private normalizedFilterText = new WeakMap<OptionRowData | OptGroupRowData, { original: string; normalized: string }>();
@@ -125,6 +126,7 @@ export class MultipleSelectInstance {
    */
   destroy(hardDestroy = true) {
     if (this.elm && this.parentElm) {
+      this.lazyDataRequestId++;
       this.options.onDestroy({ hardDestroy });
       if (hardDestroy) {
         this.options.onHardDestroy();
@@ -1294,12 +1296,19 @@ export class MultipleSelectInstance {
 
     // optionally load data in a lazy way with a Promise but only after user opens the dropdown
     let isLazyProcess = false;
+    let isLazyPending = false;
     if (this.options.lazyData && !this._isLazyLoaded) {
       isLazyProcess = true;
+      isLazyPending = true;
+      const requestId = ++this.lazyDataRequestId;
       this.dropElm?.querySelector('ul.ms-list')?.remove();
       this.options.lazyData(
         // resolve callback
         data => {
+          if (requestId !== this.lazyDataRequestId) {
+            return;
+          }
+          isLazyPending = false;
           // when data is ready, remove spinner & update dropdown and selection
           this._isLazyLoaded = true;
           this.dropElm?.querySelector('.ms-loading')?.remove();
@@ -1307,6 +1316,10 @@ export class MultipleSelectInstance {
         },
         // reject callback
         (errorText?: string) => {
+          if (requestId !== this.lazyDataRequestId) {
+            return;
+          }
+          isLazyPending = false;
           // on reject, remove spinner and show error message & icon
           this.dropElm?.querySelector('.ms-loading')?.remove();
           this.dropElm?.querySelector('.ms-lazy-failed')?.remove();
@@ -1337,13 +1350,13 @@ export class MultipleSelectInstance {
       if (this.selectAllElm?.parentElement) {
         this.selectAllElm.parentElement.style.display = 'none';
       }
-      if (isLazyProcess && !this._isLazyLoaded && !this.dropElm.querySelector('.ms-loading')) {
+      if (isLazyProcess && isLazyPending && !this._isLazyLoaded && !this.dropElm.querySelector('.ms-loading')) {
         this.dropElm.querySelector('.ms-lazy-failed')?.remove();
         const loadingElm = createDomElement('div', { className: 'ms-loading' });
         loadingElm.appendChild(createDomElement('div', { className: 'ms-icon ms-icon-loading ms-spin' }));
         loadingElm.appendChild(createDomElement('span', { textContent: this.formatLazyLoading() }));
         this.dropElm.appendChild(loadingElm);
-      } else if (this.noResultsElm) {
+      } else if (this.noResultsElm && !this.dropElm.querySelector('.ms-lazy-failed')) {
         this.noResultsElm.style.display = 'block';
       }
     }
@@ -1888,6 +1901,7 @@ export class MultipleSelectInstance {
    * @param renderFilterAndSearchAll - If true, re-render filter/search UI as well (default: false).
    */
   setData(data: CollectionData, renderFilterAndSearchAll = false) {
+    this.lazyDataRequestId++;
     const searchText = this.searchInputElm?.value ?? '';
     const focusedControl =
       document.activeElement === this.searchInputElm
@@ -1904,6 +1918,8 @@ export class MultipleSelectInstance {
     this.ulElm?.remove();
     this.options.data = data;
     this.fromHtml = false;
+    this.dropElm?.querySelector('.ms-loading')?.remove();
+    this.dropElm?.querySelector('.ms-lazy-failed')?.remove();
     this.initData();
     this.initSelected(true);
 

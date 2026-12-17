@@ -381,6 +381,58 @@ test('setData accepts boolean primitive options and keeps false selectable', asy
   expect(result).toEqual({ labels: ['true', 'false'], selected: [false] });
 });
 
+test('stale lazy data cannot replace a select mounted after teardown', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { multipleSelect } = (window as any).auditLibrary;
+    const select = document.createElement('select');
+    select.multiple = true;
+    document.body.append(select);
+    let resolveStale: (data: any[]) => void = () => {};
+    const oldInstance = multipleSelect(select, {
+      lazyData: (resolve: (data: any[]) => void) => {
+        resolveStale = resolve;
+      },
+    });
+    await oldInstance.open(null);
+    oldInstance.destroy();
+
+    select.innerHTML = '<option selected value="live">Live</option>';
+    const changes: unknown[] = [];
+    select.addEventListener('change', () => changes.push(Array.from(select.options, option => option.value)));
+    const currentInstance = multipleSelect(select);
+    resolveStale([{ text: 'Stale', value: 'stale', selected: true }]);
+
+    return {
+      values: currentInstance.getSelects(),
+      nativeOptions: Array.from(select.options, option => option.value),
+      renderedRows: Array.from(currentInstance.getDropElement().querySelectorAll('li[data-key] span'), (span: Element) => span.textContent),
+      changes,
+    };
+  });
+
+  expect(result).toEqual({ values: ['live'], nativeOptions: ['live'], renderedRows: ['Live'], changes: [] });
+});
+
+test('synchronous lazy failure stays visible without a loading indicator', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { multipleSelect } = (window as any).auditLibrary;
+    const select = document.createElement('select');
+    document.body.append(select);
+    const instance = multipleSelect(select, {
+      lazyData: (_resolve: (data: any[]) => void, reject: (error: string) => void) => reject('Sync failure'),
+    });
+    await instance.open(null);
+    const drop = instance.getDropElement();
+    return {
+      loading: drop.querySelector('.ms-loading') !== null,
+      failure: drop.querySelector('.ms-lazy-failed span')?.textContent,
+      noResults: drop.querySelector('.ms-no-results') !== null,
+    };
+  });
+
+  expect(result).toEqual({ loading: false, failure: 'Sync failure', noResults: false });
+});
+
 test('virtual setData, refresh, and filtering retain the active list and scroll listeners', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { multipleSelect } = (window as any).auditLibrary;
