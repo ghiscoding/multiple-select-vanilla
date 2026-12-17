@@ -2,7 +2,7 @@
  * @author zhixin wen <wenzhixin2010@gmail.com>
  */
 import { BLOCK_ROWS, CLUSTER_BLOCKS, defaultCssStyler, getDefaultOptions } from './constants.js';
-import type { CollectionData, HtmlStruct, OptGroupRowData, OptionDataObject, OptionRowData } from './models/interfaces.js';
+import type { CachedOptionRow, CollectionData, HtmlStruct, OptGroupRowData, OptionDataObject, OptionRowData } from './models/interfaces.js';
 import type { MultipleSelectLocale, MultipleSelectLocales } from './models/locale.interface.js';
 import type { ClickedGroup, ClickedOption, CloseReason, MultipleSelectOption } from './models/multipleSelectOption.interface.js';
 import { BindingEventService } from './services/binding-event.service.js';
@@ -96,7 +96,7 @@ export class MultipleSelectInstance {
   private originalStyleAttribute: string | null;
   private decodedText = new WeakMap<OptionRowData | OptGroupRowData, { original: string; decoded: string }>();
   private normalizedFilterText = new WeakMap<OptionRowData | OptGroupRowData, { original: string; normalized: string }>();
-  private rowCache = new WeakMap<OptionRowData, { values: unknown[]; rows: HtmlStruct[] }>();
+  private rowCache = new WeakMap<OptionRowData, CachedOptionRow>();
   locales = {} as MultipleSelectLocales;
 
   get isRenderAsHtml() {
@@ -664,25 +664,11 @@ export class MultipleSelectInstance {
     this.updateData.push(dataRow);
 
     // Reuse ordinary text rows while preserving custom styling and sanitizer callback calls.
-    const cacheValues =
-      dataRow.type !== 'optgroup' && !dataRow.divider && !this.isRenderAsHtml && this.options.cssStyler === defaultCssStyler
-        ? [
-            (dataRow as OptionRowData).text,
-            dataRow.value,
-            dataRow._key,
-            title,
-            dataRow.classes,
-            dataRow.disabled,
-            dataRow.selected,
-            level,
-            this.options.single,
-            this.options.singleRadio,
-            this.options.multiple,
-            this.selectItemName,
-          ]
-        : undefined;
-    const cached = cacheValues && this.rowCache.get(dataRow as OptionRowData);
-    if (cached && cacheValues?.every((value, i) => value === cached.values[i])) {
+    const isCacheable =
+      dataRow.type !== 'optgroup' && !dataRow.divider && !this.isRenderAsHtml && this.options.cssStyler === defaultCssStyler;
+    const optionRow = dataRow as OptionRowData;
+    const cached = isCacheable ? this.rowCache.get(optionRow) : undefined;
+    if (cached && this.isCachedOptionRowCurrent(optionRow, level, title, cached)) {
       return cached.rows;
     }
 
@@ -823,10 +809,41 @@ export class MultipleSelectInstance {
     }
 
     const rows = [liBlock];
-    if (cacheValues) {
-      this.rowCache.set(dataRow as OptionRowData, { values: cacheValues, rows });
+    if (isCacheable) {
+      this.rowCache.set(optionRow, {
+        text: optionRow.text,
+        value: optionRow.value,
+        key: optionRow._key,
+        title,
+        classes: optionRow.classes,
+        disabled: optionRow.disabled,
+        selected: optionRow.selected,
+        level,
+        single: this.options.single,
+        singleRadio: this.options.singleRadio,
+        multiple: this.options.multiple,
+        selectItemName: this.selectItemName,
+        rows,
+      });
     }
     return rows;
+  }
+
+  private isCachedOptionRowCurrent(row: OptionRowData, level: number, title: string, cached: CachedOptionRow) {
+    return (
+      cached.text === row.text &&
+      cached.value === row.value &&
+      cached.key === row._key &&
+      cached.title === title &&
+      cached.classes === row.classes &&
+      cached.disabled === row.disabled &&
+      cached.selected === row.selected &&
+      cached.level === level &&
+      cached.single === this.options.single &&
+      cached.singleRadio === this.options.singleRadio &&
+      cached.multiple === this.options.multiple &&
+      cached.selectItemName === this.selectItemName
+    );
   }
 
   protected initSelected(ignoreTrigger = false) {
@@ -1753,8 +1770,56 @@ export class MultipleSelectInstance {
     this.updateListVisibility();
 
     if (this.virtualScroll) {
-      this.virtualScroll.rows = rows ?? this.getListRows(); // recreate the rows list only when not already created
+      if (rows) {
+        this.virtualScroll.rows = rows;
+      } else if (!this.refreshCachedVirtualRows()) {
+        this.virtualScroll.rows = this.getListRows();
+      }
     }
+  }
+
+  private refreshCachedVirtualRows() {
+    const virtualScroll = this.virtualScroll;
+    const data = this.data;
+    if (
+      !virtualScroll ||
+      !data ||
+      this.initListItem !== MultipleSelectInstance.prototype.initListItem ||
+      this.isRenderAsHtml ||
+      this.options.cssStyler !== defaultCssStyler
+    ) {
+      return false;
+    }
+
+    const extraRows = (this.options.infiniteScroll ? 1 : 0) + 1;
+    if (virtualScroll.rows.length !== data.length + extraRows) {
+      return false;
+    }
+
+    for (let i = 0; i < data.length; i++) {
+      const row = data[i];
+      if (isOptGroup(row) || row.divider || !row.visible) {
+        return false;
+      }
+
+      const cached = this.rowCache.get(row);
+      if (cached?.rows.length !== 1 || virtualScroll.rows[i] !== cached.rows[0]) {
+        return false;
+      }
+
+      if (!this.isCachedOptionRowCurrent(row, 0, row.title || '', cached)) {
+        const updateDataLength = this.updateData.length;
+        let refreshedRows: HtmlStruct[];
+        try {
+          refreshedRows = this.initListItem(row);
+        } finally {
+          this.updateData.length = updateDataLength;
+        }
+        virtualScroll.rows[i] = refreshedRows[0];
+      }
+    }
+
+    return true;
   }
 
   private get selectAllIconClass() {
