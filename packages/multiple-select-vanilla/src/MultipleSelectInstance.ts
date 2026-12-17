@@ -995,18 +995,24 @@ export class MultipleSelectInstance {
       }
 
       if (this.clearSearchIconElm) {
-        this._bindEventService.bind(this.clearSearchIconElm, 'click', ((e: MouseEvent) => {
-          e.preventDefault();
-          if (this.searchInputElm) {
-            this.searchInputElm.value = '';
-            this.searchInputElm.focus();
-          }
-          // move highlight back to top of the list
-          this._currentHighlightIndex = -1;
-          this.moveHighlightDown();
-          this.filter();
-          this.options.onFilterClear();
-        }) as EventListener);
+        this._bindEventService.bind(
+          this.clearSearchIconElm,
+          'click',
+          ((e: MouseEvent) => {
+            e.preventDefault();
+            if (this.searchInputElm) {
+              this.searchInputElm.value = '';
+              this.searchInputElm.focus();
+            }
+            // move highlight back to top of the list
+            this._currentHighlightIndex = -1;
+            this.moveHighlightDown();
+            this.filter();
+            this.options.onFilterClear();
+          }) as EventListener,
+          undefined,
+          'search-input',
+        );
       }
 
       if (this.searchInputElm) {
