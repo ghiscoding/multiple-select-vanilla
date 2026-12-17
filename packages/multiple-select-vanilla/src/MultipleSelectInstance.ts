@@ -333,7 +333,7 @@ export class MultipleSelectInstance {
     if (this.options.data) {
       if (Array.isArray(this.options.data)) {
         this.data = this.options.data.map((it: any) => {
-          if (typeof it === 'string' || typeof it === 'number') {
+          if (typeof it === 'string' || typeof it === 'number' || typeof it === 'boolean') {
             return {
               text: it,
               value: it,
@@ -842,7 +842,7 @@ export class MultipleSelectInstance {
       }
     }
 
-    this.isAllSelected = selectedRows === eligibleRows;
+    this.isAllSelected = eligibleRows > 0 && selectedRows === eligibleRows;
     this.isPartiallyAllSelected = !this.isAllSelected && selectedTotal > 0;
 
     if (!ignoreTrigger) {
@@ -1701,11 +1701,7 @@ export class MultipleSelectInstance {
       }
     }
 
-    const noResult = !this.data?.some(row => row.visible);
-
-    this.syncSelectAll();
-    toggleElement(this.selectAllElm?.closest('li'), !noResult);
-    toggleElement(this.noResultsElm, noResult);
+    this.updateListVisibility();
 
     if (this.virtualScroll) {
       this.virtualScroll.rows = rows ?? this.getListRows(); // recreate the rows list only when not already created
@@ -1728,6 +1724,13 @@ export class MultipleSelectInstance {
       }
       this.selectAllElm.checked = this.isAllSelected;
     }
+  }
+
+  private updateListVisibility() {
+    const noResult = !this.data?.some(row => row.visible);
+    this.syncSelectAll();
+    toggleElement(this.selectAllParentElm, !noResult);
+    toggleElement(this.noResultsElm, noResult);
   }
 
   getData() {
@@ -1885,15 +1888,53 @@ export class MultipleSelectInstance {
    * @param renderFilterAndSearchAll - If true, re-render filter/search UI as well (default: false).
    */
   setData(data: CollectionData, renderFilterAndSearchAll = false) {
+    const searchText = this.searchInputElm?.value ?? '';
+    const focusedControl =
+      document.activeElement === this.searchInputElm
+        ? 'search'
+        : document.activeElement === this.selectAllElm
+          ? 'select-all'
+          : document.activeElement === this.okButtonElm
+            ? 'ok'
+            : undefined;
+
     emptyElement(this.elm);
     this.virtualScroll?.destroy();
     this.virtualScroll = null;
     this.ulElm?.remove();
     this.options.data = data;
+    this.fromHtml = false;
     this.initData();
     this.initSelected(true);
+
+    if (renderFilterAndSearchAll) {
+      this.dropElm?.querySelectorAll('.ms-search, .ms-select-all, .ms-ok-button').forEach(elm => elm.remove());
+      this.filterParentElm = undefined;
+      this.selectAllParentElm = undefined;
+      this.selectAllElm = undefined;
+      this.okButtonElm = undefined;
+    }
+
     this.initList(renderFilterAndSearchAll);
-    this.syncSelectAll();
+    if (renderFilterAndSearchAll && this.searchInputElm) {
+      this.searchInputElm.value = searchText;
+    }
+    this.filterText = '';
+    if (searchText.trim()) {
+      this.filter(true);
+    }
+    this.updateListVisibility();
+
+    if (renderFilterAndSearchAll) {
+      if (focusedControl === 'search') {
+        this.searchInputElm?.focus();
+      } else if (focusedControl === 'select-all') {
+        this.selectAllElm?.focus();
+      } else if (focusedControl === 'ok') {
+        this.okButtonElm?.focus();
+      }
+    }
+
     this.update();
     this.adjustDropSizeAndPosition();
   }

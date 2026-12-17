@@ -630,6 +630,44 @@ describe('multiple select', () => {
     instance.destroy();
   });
 
+  it.each([
+    { selector: '.ms-search input', name: 'filter input' },
+    { selector: '.ms-select-all input', name: 'Select All input' },
+    { selector: '.ms-ok-button', name: 'OK button' },
+  ])('preserves focus on the rebuilt $name', ({ selector }) => {
+    document.body.innerHTML = '<select multiple></select>';
+    const instance = multipleSelect('select', {
+      data: ['Initial'],
+      filter: true,
+      selectAll: true,
+      showOkButton: true,
+    }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const original = drop.querySelector<HTMLElement>(selector)!;
+
+    try {
+      if (selector === '.ms-search input') {
+        const search = original as HTMLInputElement;
+        search.value = 'replacement';
+        search.dispatchEvent(new KeyboardEvent('keyup'));
+      }
+      original.focus();
+      expect(document.activeElement).toBe(original);
+
+      instance.setData(['Replacement'], true);
+
+      const rebuilt = drop.querySelector<HTMLElement>(selector)!;
+      expect(rebuilt).not.toBe(original);
+      expect(document.activeElement).toBe(rebuilt);
+      if (selector === '.ms-search input') {
+        expect((rebuilt as HTMLInputElement).value).toBe('replacement');
+        expect(drop.querySelector('li[data-key]')?.textContent).toContain('Replacement');
+      }
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it('selects decoded text without creating a temporary div for each option', () => {
     document.body.innerHTML = '<select multiple></select>';
     const data = [
