@@ -5,7 +5,15 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['packages/multiple-select-vanilla/src/**/*.ts'],
-      exclude: ['**/models/**', '**/__tests__/**', '**/*.interface.ts', '**/*.interfaces.ts'],
+      exclude: [
+        '**/models/**',
+        '**/__tests__/**',
+        '**/*.interface.ts',
+        '**/*.interfaces.ts',
+        // This public barrel only re-exports symbols and has no executable statements.
+        'packages/multiple-select-vanilla/src/index.ts',
+      ],
+      thresholds: { lines: 100 },
     },
   },
 });

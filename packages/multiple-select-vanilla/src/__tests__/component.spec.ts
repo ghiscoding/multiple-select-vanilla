@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { locales } from '../locales/all-locales.js';
+import type { CollectionData } from '../models/interfaces.js';
 import { multipleSelect } from '../multiple-select.js';
 import type { MultipleSelectInstance } from '../MultipleSelectInstance.js';
 
@@ -659,5 +660,152 @@ describe('multiple select', () => {
     expect(instance.getDropElement()!.style.display).toBe('none');
     instance.destroy();
     expect(document.querySelector('.ms-parent')).toBeNull();
+  });
+
+  it('uses locale callbacks and configured text for each displayed message', () => {
+    document.body.innerHTML = '<select></select>';
+    const locale = {
+      formatAllSelected: vi.fn(() => 'all callback'),
+      formatCountSelected: vi.fn((selected: number, total: number) => `${selected} of ${total}`),
+      formatNoMatchesFound: vi.fn(() => 'empty callback'),
+      formatLazyLoading: vi.fn(() => 'loading callback'),
+      formatLazyFailed: vi.fn(() => 'failed callback'),
+      formatOkButton: vi.fn(() => 'ok callback'),
+      formatSelectAll: vi.fn(() => 'select all callback'),
+    };
+    const instance = multipleSelect('select', { locale }) as MultipleSelectInstance;
+    expect(instance.formatAllSelected()).toBe('all callback');
+    expect(instance.formatCountSelected(2, 5)).toBe('2 of 5');
+    expect(instance.formatNoMatchesFound()).toBe('empty callback');
+    expect(instance.formatLazyLoading()).toBe('loading callback');
+    expect(instance.formatLazyFailed()).toBe('failed callback');
+    expect(instance.formatOkButton()).toBe('ok callback');
+    expect(instance.formatSelectAll()).toBe('select all callback');
+    expect(locale.formatCountSelected).toHaveBeenCalledExactlyOnceWith(2, 5);
+    instance.destroy();
+
+    document.body.innerHTML = '<select></select>';
+    const overrides = multipleSelect('select', {
+      allSelectedText: 'all override',
+      countSelectedText: 'selected # / %',
+      noMatchesFoundText: 'empty override',
+      lazyLoadingText: 'loading override',
+      lazyFailedText: 'failed override',
+      okButtonText: 'ok override',
+      selectAllText: 'select all override',
+    }) as MultipleSelectInstance;
+    expect(overrides.formatAllSelected()).toBe('all override');
+    expect(overrides.formatCountSelected(2, 5)).toBe('selected 2 / 5');
+    expect(overrides.formatNoMatchesFound()).toBe('empty override');
+    expect(overrides.formatLazyLoading()).toBe('loading override');
+    expect(overrides.formatLazyFailed()).toBe('failed override');
+    expect(overrides.formatOkButton()).toBe('ok override');
+    expect(overrides.formatSelectAll()).toBe('select all override');
+    overrides.destroy();
+  });
+
+  it('loads lazy data and removes the loading indicator', async () => {
+    document.body.innerHTML = '<select></select>';
+    let resolveData: ((data: CollectionData) => void) | undefined;
+    const instance = multipleSelect('select', {
+      lazyData: resolve => {
+        resolveData = resolve;
+      },
+    }) as MultipleSelectInstance;
+    try {
+      await instance.open(null);
+      expect(instance.getDropElement()?.querySelector('.ms-loading')).not.toBeNull();
+      resolveData!([{ text: 'Loaded', value: 'loaded' }]);
+      expect(instance.getDropElement()?.querySelector('.ms-loading')).toBeNull();
+      expect(instance.getDropElement()?.querySelector('li[data-key]')?.textContent).toContain('Loaded');
+      expect(instance.getDataLength()).toBe(1);
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('replaces lazy-load errors and displays the default error message', async () => {
+    document.body.innerHTML = '<select></select>';
+    let rejectData: ((error?: string) => void) | undefined;
+    const instance = multipleSelect('select', {
+      lazyData: (_resolve, reject) => {
+        rejectData = reject;
+      },
+    }) as MultipleSelectInstance;
+    try {
+      await instance.open(null);
+      rejectData!();
+      expect(instance.getDropElement()?.querySelector('.ms-lazy-failed span')?.textContent).toBe('Failed to load data');
+      rejectData!('Custom load error');
+      expect(instance.getDropElement()?.querySelectorAll('.ms-lazy-failed')).toHaveLength(1);
+      expect(instance.getDropElement()?.querySelector('.ms-lazy-failed span')?.textContent).toBe('Custom load error');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('does not select an option when onBeforeClick cancels it', () => {
+    document.body.innerHTML = '<select multiple><option value="a">Alpha</option></select>';
+    const onBeforeClick = vi.fn(() => false);
+    const onClick = vi.fn();
+    const instance = multipleSelect('select', { onBeforeClick, onClick }) as MultipleSelectInstance;
+    try {
+      instance.getDropElement()!.querySelector<HTMLInputElement>('input[data-key="option_0"]')!.click();
+      expect(instance.getSelects()).toEqual([]);
+      expect(onBeforeClick).toHaveBeenCalledOnce();
+      expect(onClick).not.toHaveBeenCalled();
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('opens and closes on hover when configured', () => {
+    document.body.innerHTML = '<select></select>';
+    const instance = multipleSelect('select', { openOnHover: true }) as MultipleSelectInstance;
+    const open = vi.spyOn(instance, 'open').mockResolvedValue();
+    const close = vi.spyOn(instance, 'close');
+    try {
+      instance.getParentElement().dispatchEvent(new MouseEvent('mouseover'));
+      instance.getParentElement().dispatchEvent(new MouseEvent('mouseout'));
+      expect(open).toHaveBeenCalledExactlyOnceWith(null);
+      expect(close).toHaveBeenCalledExactlyOnceWith('hover.mouseout');
+    } finally {
+      open.mockRestore();
+      close.mockRestore();
+      instance.destroy();
+    }
+  });
+
+  it('creates instances from a node list and clears the element reference on hard destroy', () => {
+    document.body.innerHTML = '<select><option>A</option></select><select><option>B</option></select>';
+    const selects = document.querySelectorAll('select');
+    const instances = multipleSelect(selects) as MultipleSelectInstance[];
+    const firstSelect = selects[0] as HTMLSelectElement & { _multipleSelect?: MultipleSelectInstance };
+    const firstInstance = instances[0];
+    expect(instances).toHaveLength(2);
+    expect(firstSelect._multipleSelect).toBe(firstInstance);
+
+    firstInstance.destroy();
+    expect(firstSelect._multipleSelect).toBeUndefined();
+    expect(instances[0]).toBeNull();
+    instances[1].destroy();
+  });
+
+  it('replaces an existing instance and reports invalid nodes without aborting the factory', () => {
+    document.body.innerHTML = '<select><option>A</option></select>';
+    const select = document.querySelector('select')!;
+    const first = multipleSelect(select) as MultipleSelectInstance;
+    const second = multipleSelect(select) as MultipleSelectInstance;
+    expect(second).not.toBe(first);
+    expect(document.querySelectorAll('.ms-parent')).toHaveLength(1);
+    second.destroy();
+
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(multipleSelect(document.createTextNode('invalid'))).toEqual([]);
+      expect(consoleError).toHaveBeenCalledOnce();
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 });
