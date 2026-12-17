@@ -822,3 +822,35 @@ test('filtering keeps the keyboard target live and creates accurate virtual grou
     groupAfterClear: { selected: false, ariaSelected: 'false' },
   });
 });
+
+test('reuses decoded labels beyond 1,000 rows in repeated browser text selection', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const { multipleSelect } = (window as any).auditLibrary;
+    const select = document.createElement('select');
+    select.multiple = true;
+    document.body.append(select);
+    const data = Array.from({ length: 3000 }, (_, index) => ({ text: `A &amp; ${index}`, value: String(index) }));
+    const instance = multipleSelect(select, { data });
+    const originalCreateElement = document.createElement;
+    let textareas = 0;
+    document.createElement = ((tag: string, ...args: any[]) => {
+      if (tag === 'textarea') {
+        textareas++;
+      }
+      return originalCreateElement.call(document, tag, ...args);
+    }) as typeof document.createElement;
+
+    try {
+      instance.setSelects(['A & 2000'], 'text');
+      textareas = 0;
+      for (let i = 0; i < 5; i++) {
+        instance.setSelects(['A & 2000'], 'text');
+      }
+      return { textareas, selected: instance.getSelects() };
+    } finally {
+      document.createElement = originalCreateElement;
+      instance.destroy();
+    }
+  });
+  expect(result).toEqual({ textareas: 0, selected: ['2000'] });
+});

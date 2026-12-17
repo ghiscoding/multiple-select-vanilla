@@ -26,7 +26,6 @@ import { deepCopy, findByParam, removeDiacritics, removeUndefined, setDataKeys }
 
 const OPTIONS_LIST_SELECTOR = '.ms-select-all, ul li[data-key]';
 const OPTIONS_HIGHLIGHT_LIST_SELECTOR = '.ms-select-all.highlighted, ul li[data-key].highlighted';
-const MAX_DECODED_TEXT_CACHE_SIZE = 1000;
 
 function formatCssWidth(width: number | string): string {
   return typeof width === 'number' ? `${width}px` : width;
@@ -95,7 +94,7 @@ export class MultipleSelectInstance {
   private originalParent: Node | null;
   private originalNextSibling: Node | null;
   private originalStyleAttribute: string | null;
-  private decodedText = new Map<string, string>();
+  private decodedText = new WeakMap<OptionRowData | OptGroupRowData, { original: string; decoded: string }>();
   private normalizedFilterText = new WeakMap<OptionRowData | OptGroupRowData, { original: string; normalized: string }>();
   private rowCache = new WeakMap<OptionRowData, { values: unknown[]; rows: HtmlStruct[] }>();
   locales = {} as MultipleSelectLocales;
@@ -154,7 +153,7 @@ export class MultipleSelectInstance {
 
       this.virtualScroll?.destroy();
       this.virtualScroll = null;
-      this.decodedText.clear();
+      this.decodedText = new WeakMap();
       this.rowCache = new WeakMap();
       this.dropElm?.remove();
       this.dropElm = undefined;
@@ -343,7 +342,7 @@ export class MultipleSelectInstance {
   }
 
   protected initData() {
-    this.decodedText.clear();
+    this.decodedText = new WeakMap();
     this.rowCache = new WeakMap();
     const data: Array<OptionRowData> = [];
 
@@ -725,7 +724,7 @@ export class MultipleSelectInstance {
       }
 
       const spanLabelBlock: HtmlStruct = { tagName: 'span', props: {} };
-      this.applyAsTextOrHtmlWhenEnabled(spanLabelBlock.props, (dataRow as OptGroupRowData).label);
+      this.applyAsTextOrHtmlWhenEnabled(spanLabelBlock.props, (dataRow as OptGroupRowData).label, dataRow);
       const liBlock: HtmlStruct = {
         tagName: 'li',
         props: {
@@ -775,7 +774,7 @@ export class MultipleSelectInstance {
     }
     const labelClasses = `${dataRow.disabled ? 'disabled' : ''}`;
     const spanLabelBlock: HtmlStruct = { tagName: 'span', props: {} };
-    this.applyAsTextOrHtmlWhenEnabled(spanLabelBlock.props, (dataRow as OptionRowData).text);
+    this.applyAsTextOrHtmlWhenEnabled(spanLabelBlock.props, (dataRow as OptionRowData).text, dataRow);
     const inputBlock: HtmlStruct = {
       tagName: 'input',
       props: {
@@ -1601,7 +1600,7 @@ export class MultipleSelectInstance {
    * @param elm
    * @param value
    */
-  protected applyAsTextOrHtmlWhenEnabled(elmOrProp: HTMLElement | any, value: string) {
+  protected applyAsTextOrHtmlWhenEnabled(elmOrProp: HTMLElement | any, value: string, row?: OptionRowData | OptGroupRowData) {
     if (!elmOrProp) {
       elmOrProp = {};
     }
@@ -1609,21 +1608,26 @@ export class MultipleSelectInstance {
       elmOrProp.innerHTML = (typeof this.options.sanitizer === 'function' ? this.options.sanitizer(value) : value) as unknown as string;
     } else {
       // Selection summaries change with each selection and should not fill the option label cache.
-      elmOrProp.textContent = elmOrProp === this.choiceElm?.firstElementChild ? htmlDecode(value) : this.decodeText(value);
+      elmOrProp.textContent = elmOrProp === this.choiceElm?.firstElementChild ? htmlDecode(value) : this.decodeText(value, row);
     }
   }
 
-  private decodeText(value: string): string {
+  private decodeText(value: string | number | boolean, row?: OptionRowData | OptGroupRowData): string {
     if (typeof value !== 'string') {
       return htmlDecode(value);
     }
-    const cached = this.decodedText.get(value);
-    if (cached !== undefined) {
-      return cached;
+    if (!/[&<\r\n]/.test(value) && !value.includes('\0')) {
+      return value;
     }
+
+    const cached = row && this.decodedText.get(row);
+    if (cached?.original === value) {
+      return cached.decoded;
+    }
+
     const decoded = htmlDecode(value);
-    if (this.decodedText.size < MAX_DECODED_TEXT_CACHE_SIZE) {
-      this.decodedText.set(value, decoded);
+    if (row) {
+      this.decodedText.set(row, { original: value, decoded });
     }
     return decoded;
   }
@@ -1847,10 +1851,10 @@ export class MultipleSelectInstance {
       if (type === 'text') {
         if (this.isRenderAsHtml) {
           const divElm = document.createElement('div');
-          this.applyAsTextOrHtmlWhenEnabled(divElm, row.text);
+          this.applyAsTextOrHtmlWhenEnabled(divElm, row.text, row);
           selected = valueSet.has(divElm.textContent?.trim() ?? '');
         } else {
-          selected = valueSet.has(this.decodeText(row.text).trim());
+          selected = valueSet.has(this.decodeText(row.text, row).trim());
         }
       } else {
         selected = valueSet.has(row._value || row.value);
