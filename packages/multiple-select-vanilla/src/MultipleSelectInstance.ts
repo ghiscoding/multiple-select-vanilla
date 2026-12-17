@@ -1670,15 +1670,17 @@ export class MultipleSelectInstance {
   }
 
   protected update(ignoreTrigger = false) {
-    const valueSelects = this.getSelects();
+    const useDefaultGetSelects = this.getSelects === DEFAULT_GET_SELECTS;
+    const selection = useDefaultGetSelects && !this.options.displayValues ? this.getSelectedValuesAndLabels() : undefined;
+    const valueSelects = selection?.values ?? this.getSelects();
     let textSelects: string[];
     if (this.options.displayValues) {
       textSelects = valueSelects as string[];
-      if (this.getSelects !== DEFAULT_GET_SELECTS) {
+      if (!useDefaultGetSelects) {
         this.getSelects('text');
       }
     } else {
-      textSelects = this.getSelects('text');
+      textSelects = selection?.labels ?? this.getSelects('text');
     }
 
     const spanElm = this.choiceElm?.querySelector<HTMLSpanElement>('span');
