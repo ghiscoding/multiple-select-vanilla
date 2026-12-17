@@ -906,6 +906,32 @@ describe('multiple select', () => {
     }
   });
 
+  it('collects summary values and labels together before native synchronization', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    let selectedReads = 0;
+    const data = Array.from({ length: 10 }, (_, index) => {
+      const row = { text: `Item ${index}`, value: String(index) };
+      Object.defineProperty(row, 'selected', {
+        get: () => {
+          selectedReads++;
+          return index % 2 === 0;
+        },
+        set: () => {},
+        configurable: true,
+      });
+      return row;
+    });
+    const instance = multipleSelect('select', { data, minimumCountSelected: 10 }) as MultipleSelectInstance;
+    selectedReads = 0;
+
+    try {
+      (instance as any).update(true);
+      expect(selectedReads).toBe(data.length * 2);
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it('preserves grouped labels and value order in change callbacks', () => {
     document.body.innerHTML = '<select multiple></select>';
     const onChange = vi.fn();
@@ -1012,6 +1038,11 @@ describe('multiple select', () => {
       });
 
       calls.length = 0;
+      (instance as any).update(true);
+      expect(calls).toEqual(['value', 'text', 'value']);
+
+      calls.length = 0;
+      instance.getOptions(false).displayValues = false;
       (instance as any).update(true);
       expect(calls).toEqual(['value', 'text', 'value']);
     } finally {
