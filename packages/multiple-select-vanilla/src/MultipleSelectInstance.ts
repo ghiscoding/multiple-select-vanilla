@@ -1754,32 +1754,29 @@ export class MultipleSelectInstance {
       const row = this.updateData[i];
       const inputElm = inputs.get(row._key);
       if (inputElm) {
-        inputElm.checked = row.selected;
+        const isSelected = row.selected;
+        if (inputElm.checked !== isSelected) {
+          inputElm.checked = isSelected;
+        }
         const closestLiElm = inputElm.closest('li');
         const iconDivElm = closestLiElm?.querySelector('.icon-checkbox-container div');
         if (closestLiElm) {
-          if (row.selected && !closestLiElm.classList.contains('selected')) {
-            closestLiElm.classList.add('selected');
-            closestLiElm.ariaSelected = 'true';
-            if (iconDivElm) {
-              const iconClass = selectionIconClass(true, inputElm.type === 'radio' ? 'radio' : 'check');
-              if (iconDivElm.className !== iconClass) {
-                iconDivElm.className = iconClass;
-              }
-            }
-          } else if (!row.selected) {
-            if (closestLiElm.classList.contains('selected')) {
-              closestLiElm.classList.remove('selected');
-            }
-            if (closestLiElm.ariaSelected !== 'false') {
-              closestLiElm.ariaSelected = 'false';
-            }
-            if (iconDivElm) {
-              const partial = 'children' in row && (row as OptGroupRowData).children.some(child => child?.selected);
-              const iconClass = selectionIconClass(false, 'check', partial ? 'partial-group' : undefined);
-              if (iconDivElm.className !== iconClass) {
-                iconDivElm.className = iconClass;
-              }
+          if (closestLiElm.classList.contains('selected') !== isSelected) {
+            closestLiElm.classList.toggle('selected', isSelected);
+          }
+          const ariaSelected = String(isSelected);
+          if (closestLiElm.ariaSelected !== ariaSelected) {
+            closestLiElm.ariaSelected = ariaSelected;
+          }
+          if (iconDivElm) {
+            const isPartial = !isSelected && isOptGroup(row) && row.children.some(child => child?.selected);
+            const iconClass = selectionIconClass(
+              isSelected,
+              inputElm.type === 'radio' ? 'radio' : 'check',
+              isPartial ? 'partial-group' : undefined,
+            );
+            if (iconDivElm.className !== iconClass) {
+              iconDivElm.className = iconClass;
             }
           }
         }

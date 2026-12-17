@@ -27,10 +27,21 @@ describe('multiple select', () => {
       expect(change).toHaveBeenCalledOnce();
       expect(observer.takeRecords()).toHaveLength(0);
 
+      const selected = drop.querySelector<HTMLElement>('li.selected')!;
+      const selectedInput = selected.querySelector<HTMLInputElement>('input')!;
+      const selectedIcon = selected.querySelector<HTMLElement>('.ms-icon')!;
+      selectedInput.checked = false;
+      selected.ariaSelected = 'false';
+      selectedIcon.className = 'externally-modified';
+
       icon.className = 'externally-modified';
       unchanged.ariaSelected = 'true';
       observer.takeRecords();
       instance.check('b');
+      expect(selectedInput.checked).toBe(true);
+      expect(selected.classList.contains('selected')).toBe(true);
+      expect(selected.ariaSelected).toBe('true');
+      expect(selectedIcon.className).toBe('ms-icon ms-icon-check');
       expect(icon.className).toBe('ms-icon ms-icon-uncheck');
       expect(unchanged.ariaSelected).toBe('false');
       expect(change).toHaveBeenCalledTimes(2);
