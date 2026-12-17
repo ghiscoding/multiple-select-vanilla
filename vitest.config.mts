@@ -15,5 +15,9 @@ export default defineConfig({
       ],
       thresholds: { lines: 100 },
     },
+    reporters: ['default', 'junit'],
+    outputFile: {
+      junit: './test-report.junit.xml',
+    },
   },
 });
