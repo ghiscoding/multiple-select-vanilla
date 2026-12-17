@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { locales } from '../locales/all-locales.js';
 import type { CollectionData } from '../models/interfaces.js';
 import { multipleSelect } from '../multiple-select.js';
-import { MultipleSelectInstance } from '../MultipleSelectInstance.js';
+import type { MultipleSelectInstance } from '../MultipleSelectInstance.js';
 import { cleanupTestDOM, mockScrollIntoView } from './test-helpers.js';
 
 afterEach(cleanupTestDOM);
@@ -350,19 +350,23 @@ describe('multiple select', () => {
     }
   });
 
-  it('refreshes only changed cached rows and keeps offscreen virtual selections current', () => {
+  it('reuses cached virtual rows and keeps offscreen virtual selections current', () => {
     document.body.innerHTML = '<select multiple></select>';
     const rowHeight = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20);
     const data = Array.from({ length: 600 }, (_, index) => ({ text: `Item ${index}`, value: String(index) }));
     const instance = multipleSelect('select', { data, virtualScroll: true }) as MultipleSelectInstance;
-    const initListItem = vi.spyOn(MultipleSelectInstance.prototype as any, 'initListItem');
     const list = instance.getDropElement()!.querySelector('ul')!;
 
     try {
       const virtualRows = (instance as any).virtualScroll.rows as Array<{ props?: { dataset?: { key?: string } } }>;
+      const changedRow = virtualRows[500];
+      const unchangedRow = virtualRows[501];
       instance.check('500');
-      expect(initListItem).toHaveBeenCalledTimes(1);
-      expect(virtualRows[500].props?.dataset?.key).toBe('option_500');
+      const updatedVirtualRows = (instance as any).virtualScroll.rows as typeof virtualRows;
+      expect(updatedVirtualRows).toBe(virtualRows);
+      expect(updatedVirtualRows[500]).not.toBe(changedRow);
+      expect(updatedVirtualRows[500].props?.dataset?.key).toBe('option_500');
+      expect(updatedVirtualRows[501]).toBe(unchangedRow);
 
       list.scrollTop = 9000;
       list.dispatchEvent(new Event('scroll'));
@@ -371,7 +375,6 @@ describe('multiple select', () => {
       expect(selectedRow?.querySelector<HTMLInputElement>('input')?.checked).toBe(true);
       expect(selectedRow?.querySelector('.ms-icon')?.className).toBe('ms-icon ms-icon-check');
     } finally {
-      initListItem.mockRestore();
       instance.destroy();
       rowHeight.mockRestore();
     }

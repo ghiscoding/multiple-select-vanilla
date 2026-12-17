@@ -2,7 +2,7 @@
  * @author zhixin wen <wenzhixin2010@gmail.com>
  */
 import { BLOCK_ROWS, CLUSTER_BLOCKS, defaultCssStyler, getDefaultOptions } from './constants.js';
-import type { CachedOptionRow, CollectionData, HtmlStruct, OptGroupRowData, OptionDataObject, OptionRowData } from './models/interfaces.js';
+import type { CollectionData, HtmlStruct, OptGroupRowData, OptionDataObject, OptionRowData } from './models/interfaces.js';
 import type { MultipleSelectLocale, MultipleSelectLocales } from './models/locale.interface.js';
 import type { ClickedGroup, ClickedOption, CloseReason, MultipleSelectOption } from './models/multipleSelectOption.interface.js';
 import { BindingEventService } from './services/binding-event.service.js';
@@ -26,6 +26,9 @@ import { deepCopy, findByParam, removeDiacritics, removeUndefined, setDataKeys }
 
 const OPTIONS_LIST_SELECTOR = '.ms-select-all, ul li[data-key]';
 const OPTIONS_HIGHLIGHT_LIST_SELECTOR = '.ms-select-all.highlighted, ul li[data-key].highlighted';
+
+type CachedOptionRow = Pick<OptionRowData, 'text' | 'value' | '_key' | 'title' | 'classes' | 'disabled' | 'selected'> &
+  Pick<MultipleSelectOption, 'single' | 'singleRadio' | 'multiple'> & { level: number; selectItemName: string; rows: HtmlStruct[] };
 
 function formatCssWidth(width: number | string): string {
   return typeof width === 'number' ? `${width}px` : width;
@@ -657,18 +660,21 @@ export class MultipleSelectInstance {
   }
 
   protected initListItem(dataRow: OptionRowData | OptGroupRowData, level = 0): HtmlStruct[] {
+    if (!dataRow?.visible) {
+      return [];
+    }
+
+    this.updateData.push(dataRow);
+    return this.renderListItem(dataRow, level);
+  }
+
+  private renderListItem(dataRow: OptionRowData | OptGroupRowData, level: number): HtmlStruct[] {
     const title = dataRow?.title || '';
     const multiple = this.options.multiple ? 'multiple' : '';
     const type = this.options.single ? 'radio' : 'checkbox';
     const isChecked = !!dataRow?.selected;
     const isSingleWithoutRadioIcon = this.options.single && !this.options.singleRadio;
     let classes = '';
-
-    if (!dataRow?.visible) {
-      return [];
-    }
-
-    this.updateData.push(dataRow);
 
     // Reuse ordinary text rows while preserving custom styling and sanitizer callback calls.
     const isCacheable =
@@ -820,7 +826,7 @@ export class MultipleSelectInstance {
       this.rowCache.set(optionRow, {
         text: optionRow.text,
         value: optionRow.value,
-        key: optionRow._key,
+        _key: optionRow._key,
         title,
         classes: optionRow.classes,
         disabled: optionRow.disabled,
@@ -840,7 +846,7 @@ export class MultipleSelectInstance {
     return (
       cached.text === row.text &&
       cached.value === row.value &&
-      cached.key === row._key &&
+      cached._key === row._key &&
       cached.title === title &&
       cached.classes === row.classes &&
       cached.disabled === row.disabled &&
@@ -1777,8 +1783,34 @@ export class MultipleSelectInstance {
     this.updateListVisibility();
 
     if (this.virtualScroll) {
-      this.virtualScroll.rows = rows ?? this.getListRows();
+      this.virtualScroll.rows = rows ?? this.refreshVirtualRows(this.virtualScroll.rows);
     }
+  }
+
+  private refreshVirtualRows(rows: HtmlStruct[]) {
+    const { data, options } = this;
+    if (
+      !data ||
+      rows.length !== data.length + (options.infiniteScroll ? 2 : 1) ||
+      this.initListItem !== MultipleSelectInstance.prototype.initListItem ||
+      this.isRenderAsHtml ||
+      options.cssStyler !== defaultCssStyler
+    ) {
+      return this.getListRows();
+    }
+
+    // Only flat, visible options with the same order can reuse the virtual list in place.
+    for (let i = 0; i < data.length; i++) {
+      const row = data[i];
+      if (isOptGroup(row) || row.divider || !row.visible || this.updateData[i] !== row) {
+        return this.getListRows();
+      }
+      const cached = this.rowCache.get(row);
+      if (!cached || cached.rows[0] !== rows[i] || !this.isCachedOptionRowCurrent(row, 0, row.title || '', cached)) {
+        rows[i] = this.renderListItem(row, 0)[0];
+      }
+    }
+    return rows;
   }
 
   private get selectAllIconClass() {
