@@ -1037,14 +1037,13 @@ export class MultipleSelectInstance {
             // Avoid selecting/deselecting if no choices made
             if (this.options.filterAcceptOnEnter && ['Enter', 'Space'].includes(e.code) && this.searchInputElm?.value) {
               if (this.options.single) {
-                const visibleLiElms: HTMLInputElement[] = [];
-                this.selectCheckboxElms?.forEach(selectedElm => {
-                  if (selectedElm.closest('li')?.style.display !== 'none') {
-                    visibleLiElms.push(selectedElm);
-                  }
-                });
-                if (visibleLiElms.length && visibleLiElms[0].hasAttribute('data-name')) {
-                  const option = findByParam(this.data, '_key', visibleLiElms[0].dataset.key);
+                let visibleIndex = 0;
+                while (this.selectCheckboxElms?.[visibleIndex]?.closest('li')?.style.display === 'none') {
+                  visibleIndex++;
+                }
+                const visibleInput = this.selectCheckboxElms?.[visibleIndex];
+                if (visibleInput?.hasAttribute('data-name')) {
+                  const option = findByParam(this.data, '_key', visibleInput.dataset.key);
                   if (option && !option.selected) {
                     this._check(option, true);
                   }
@@ -1189,7 +1188,7 @@ export class MultipleSelectInstance {
 
             if (this.dropElm?.contains(liElm) && this.lastMouseOverPosition !== `${e.clientX}:${e.clientY}`) {
               const optionElms = this.dropElm?.querySelectorAll<HTMLLIElement>(OPTIONS_LIST_SELECTOR) || [];
-              const newIdx = Array.from(optionElms).findIndex(el => el.dataset.key === liElm.dataset.key);
+              const newIdx = this.findOptionIndexByKey(optionElms, liElm.dataset.key);
               if (this._currentHighlightIndex !== newIdx && !liElm.classList.contains('disabled')) {
                 this._currentSelectedElm = liElm;
                 this._currentHighlightIndex = newIdx;
@@ -1224,7 +1223,8 @@ export class MultipleSelectInstance {
               case ' ': {
                 // if we're focused on the OK button then don't execute following block
                 if (document.activeElement !== this.okButtonElm) {
-                  const liElm = this.getEventTarget(e).closest('.ms-select-all') || this.getEventTarget(e).closest('li');
+                  const target = this.getEventTarget(e);
+                  const liElm = target.closest('.ms-select-all') || target.closest('li');
                   if ((e.key === ' ' && this.options.filter) || (this.options.filterAcceptOnEnter && !liElm)) {
                     return;
                   }
@@ -1307,9 +1307,9 @@ export class MultipleSelectInstance {
   protected infiniteScrollHandler(e: (MouseEvent & { target: HTMLElement }) | null, idx?: number, fullCount?: number) {
     let needHighlightRecalc = false;
 
-    if (e && this.getEventTarget(e) && this.ulElm && this.scrolledByMouse) {
-      const scrollPos = this.getEventTarget(e).scrollTop + this.getEventTarget(e).clientHeight;
-      if (scrollPos === this.ulElm.scrollHeight) {
+    if (e && this.ulElm && this.scrolledByMouse) {
+      const target = this.getEventTarget(e);
+      if (target && target.scrollTop + target.clientHeight === this.ulElm.scrollHeight) {
         needHighlightRecalc = true;
       }
     } else if (idx !== undefined && idx + 1 === fullCount) {
@@ -1600,9 +1600,13 @@ export class MultipleSelectInstance {
     this.highlightCurrentOption(optionElms);
   }
 
+  private findOptionIndexByKey(optionElms: ArrayLike<HTMLElement>, key: string | undefined): number {
+    return Array.prototype.findIndex.call(optionElms, (option: HTMLElement) => option.dataset.key === key);
+  }
+
   protected recalculateArrowMove(direction: 'up' | 'down') {
     const optionElms = this.dropElm?.querySelectorAll<HTMLLIElement>(OPTIONS_LIST_SELECTOR) || [];
-    const newIdx = Array.from(optionElms).findIndex(el => el.dataset.key === this.lastFocusedItemKey);
+    const newIdx = this.findOptionIndexByKey(optionElms, this.lastFocusedItemKey);
     this._currentHighlightIndex = newIdx - 1;
     if (direction === 'down') {
       this.moveHighlightDown();

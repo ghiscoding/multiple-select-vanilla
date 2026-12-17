@@ -533,6 +533,39 @@ describe('multiple select', () => {
     expect(removeReplacementListener).toHaveBeenCalledWith('scroll', expect.any(Function), false);
   });
 
+  it('resolves an infinite scroll event target once', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const instance = multipleSelect('select', { data: ['Alpha'], infiniteScroll: true, virtualScroll: false }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const list = drop.querySelector('ul')!;
+    drop.querySelectorAll('li[data-key]').forEach(mockScrollIntoView);
+    mockScrollIntoView(drop.querySelector('.ms-select-all')!);
+    const getEventTarget = vi.spyOn(instance as any, 'getEventTarget').mockReturnValue(list);
+    (instance as any).scrolledByMouse = true;
+
+    try {
+      (instance as any).infiniteScrollHandler({ target: list });
+      expect(getEventTarget).toHaveBeenCalledOnce();
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('resolves a keydown event target once', () => {
+    document.body.innerHTML = '<select></select>';
+    const instance = multipleSelect('select', { data: ['Alpha'] }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const row = drop.querySelector<HTMLElement>('li[data-key]')!;
+    const getEventTarget = vi.spyOn(instance as any, 'getEventTarget').mockReturnValue(row);
+
+    try {
+      drop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(getEventTarget).toHaveBeenCalledOnce();
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it.each([
     { scenario: 'matching ordinary rows', optionCount: 2, query: 'target', clearSearch: false, expectedRows: 1, virtual: false },
     { scenario: 'no ordinary rows match', optionCount: 2, query: 'missing', clearSearch: false, expectedRows: 0, virtual: false },
@@ -771,6 +804,33 @@ describe('multiple select', () => {
     search.dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter' }));
     expect(instance.getSelects()).toEqual([value]);
     instance.destroy();
+  });
+
+  it('stops at the first visible option when accepting a single-select search', () => {
+    document.body.innerHTML = '<select></select>';
+    const instance = multipleSelect('select', {
+      data: ['Item 0', 'Item 1', 'Item 2'],
+      single: true,
+      filter: true,
+      filterAcceptOnEnter: true,
+    }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const search = drop.querySelector<HTMLInputElement>('.ms-search input')!;
+    search.value = 'Item';
+    search.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyI' }));
+    const optionRows = drop.querySelectorAll<HTMLLIElement>('li[data-key]');
+    optionRows[0].style.display = 'none';
+    const options = drop.querySelectorAll<HTMLInputElement>('li[data-key] input');
+    const thirdClosest = vi.spyOn(options[2], 'closest');
+
+    try {
+      search.dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter' }));
+
+      expect(thirdClosest).toHaveBeenCalledOnce();
+      expect(instance.getSelects()).toEqual(['Item 1']);
+    } finally {
+      instance.destroy();
+    }
   });
 
   it.each([
