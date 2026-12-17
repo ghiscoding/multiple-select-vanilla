@@ -67,6 +67,22 @@ describe('component setup and lifecycle coverage', () => {
     nestedLabelInstance.destroy();
   });
 
+  it('restores the original select style and sibling position on destroy', () => {
+    document.body.innerHTML =
+      '<div id="before-select"></div><select style="display: inline-block; width: 120px;"><option>Option</option></select><div id="after-select"></div>';
+    const select = document.querySelector('select')!;
+    const originalStyle = select.getAttribute('style');
+    const before = document.querySelector('#before-select');
+    const after = document.querySelector('#after-select');
+    const instance = multipleSelect(select) as MultipleSelectInstance;
+
+    expect(select.style.display).toBe('none');
+    instance.destroy();
+
+    expect(select.getAttribute('style')).toBe(originalStyle);
+    expect(Array.from(document.body.children)).toEqual([before, select, after]);
+  });
+
   it('normalizes object data, prefilters and sorts rows, and enables filtering by length', () => {
     document.body.innerHTML = '<select></select>';
     const instance = multipleSelect('select', {
