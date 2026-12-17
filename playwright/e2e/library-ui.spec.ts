@@ -219,6 +219,168 @@ test('setData synchronizes Select All with replacement selections before dispatc
   });
 });
 
+test('setData retains replacement data when a native select is refreshed', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const { multipleSelect } = (window as any).auditLibrary;
+    const nativeSelect = document.createElement('select');
+    nativeSelect.multiple = true;
+    nativeSelect.innerHTML = '<option value="native">Native</option>';
+    document.body.append(nativeSelect);
+    const nativeInstance = multipleSelect(nativeSelect);
+    nativeInstance.setData([{ text: 'Replacement', value: 'replacement', selected: true }]);
+    nativeInstance.refresh();
+    const refreshedNativeData = {
+      values: nativeInstance.getSelects(),
+      rows: Array.from(nativeInstance.getDropElement().querySelectorAll('li[data-key] span'), (span: Element) => span.textContent),
+    };
+    return refreshedNativeData;
+  });
+  expect(result).toEqual({ values: ['replacement'], rows: ['Replacement'] });
+});
+
+test('setData rebuilds filter controls once and preserves query and focus', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { multipleSelect } = (window as any).auditLibrary;
+    const select = document.createElement('select');
+    select.multiple = true;
+    document.body.append(select);
+    let checkAllCalls = 0;
+    const onCheckAll = () => checkAllCalls++;
+    const instance = multipleSelect(select, {
+      data: ['abc', 'def'],
+      filter: true,
+      selectAll: true,
+      showOkButton: true,
+      onCheckAll,
+    });
+    const drop = instance.getDropElement();
+    await instance.open(null);
+    let search = drop.querySelector('.ms-search input');
+    search.value = 'abc';
+    search.dispatchEvent(new KeyboardEvent('keyup', { key: 'c' }));
+    search.focus();
+
+    for (let index = 0; index < 3; index++) {
+      instance.setData(
+        [
+          { text: `abc ${index}`, value: `a${index}` },
+          { text: `def ${index}`, value: `d${index}` },
+        ],
+        true,
+      );
+      search = drop.querySelector('.ms-search input');
+      search.dispatchEvent(new KeyboardEvent('keyup', { key: 'c' }));
+    }
+
+    const controls = {
+      searches: drop.querySelectorAll('.ms-search').length,
+      selectAll: drop.querySelectorAll('.ms-select-all').length,
+      okButtons: drop.querySelectorAll('.ms-ok-button').length,
+      searchValue: search.value,
+      focused: document.activeElement === search,
+      visibleRows: Array.from(drop.querySelectorAll('li[data-key] span'), (span: Element) => span.textContent),
+    };
+    drop.querySelector('.ms-select-all input').click();
+    return { controls, selected: instance.getSelects(), checkAllCalls };
+  });
+
+  expect(result.controls).toEqual({
+    searches: 1,
+    selectAll: 1,
+    okButtons: 1,
+    searchValue: 'abc',
+    focused: true,
+    visibleRows: ['abc 2'],
+  });
+  expect(result.selected).toEqual(['a2']);
+  expect(result.checkAllCalls).toBe(1);
+});
+
+test('Select All stays unchecked without eligible rows and hides on empty results', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const { multipleSelect } = (window as any).auditLibrary;
+    const select = document.createElement('select');
+    select.multiple = true;
+    document.body.append(select);
+    const aggregateCallbacks: string[] = [];
+    const instance = multipleSelect(select, {
+      data: ['Initial'],
+      filter: true,
+      onCheckAll: () => aggregateCallbacks.push('all'),
+      onUncheckAll: () => aggregateCallbacks.push('none'),
+    });
+    const drop = instance.getDropElement();
+    const readState = () => {
+      const wrapper = drop.querySelector('.ms-select-all');
+      const input = wrapper.querySelector('input');
+      const icon = wrapper.querySelector('.ms-icon');
+      return {
+        checked: input.checked,
+        ariaChecked: input.getAttribute('aria-checked'),
+        icon: icon.className,
+        display: wrapper.style.display,
+        noResultsDisplay: drop.querySelector('.ms-no-results').style.display,
+      };
+    };
+    const changes: unknown[] = [];
+    select.addEventListener('change', () => changes.push(readState()));
+
+    instance.setData([]);
+    const empty = readState();
+    instance.setData([{ text: 'Disabled', value: 'disabled', disabled: true }]);
+    const disabledOnly = readState();
+    instance.setData([{ text: 'Divider', value: 'divider', divider: 'rule' }]);
+    const dividerOnly = readState();
+    instance.setData([
+      {
+        type: 'optgroup',
+        label: 'Group',
+        children: [
+          { text: 'Selected', value: 'selected', selected: true },
+          { text: 'Other', value: 'other', selected: true },
+        ],
+      },
+    ]);
+    const grouped = readState();
+    const callbacksBeforeFilter = aggregateCallbacks.slice();
+    const search = drop.querySelector('.ms-search input');
+    search.value = 'no match';
+    search.dispatchEvent(new KeyboardEvent('keyup', { key: 'h' }));
+    const noMatch = readState();
+
+    return { empty, disabledOnly, dividerOnly, grouped, noMatch, callbacksBeforeFilter, changes };
+  });
+
+  const unchecked = { checked: false, ariaChecked: 'false', icon: 'ms-icon ms-icon-uncheck' };
+  expect(result.empty).toMatchObject({ ...unchecked, display: 'none', noResultsDisplay: 'block' });
+  expect(result.disabledOnly).toMatchObject({ ...unchecked, display: 'block', noResultsDisplay: 'none' });
+  expect(result.dividerOnly).toMatchObject({ ...unchecked, display: 'block', noResultsDisplay: 'none' });
+  expect(result.grouped).toMatchObject({
+    checked: true,
+    ariaChecked: 'true',
+    icon: 'ms-icon ms-icon-check',
+    display: 'block',
+    noResultsDisplay: 'none',
+  });
+  expect(result.noMatch).toMatchObject({ ...unchecked, display: 'none', noResultsDisplay: 'block' });
+  expect(result.callbacksBeforeFilter).toEqual([]);
+  expect(result.changes[0]).toMatchObject(result.empty);
+});
+
+test('setData accepts boolean primitive options and keeps false selectable', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const { multipleSelect } = (window as any).auditLibrary;
+    const select = document.createElement('select');
+    select.multiple = true;
+    document.body.append(select);
+    const instance = multipleSelect(select, { data: [true, false] });
+    const labels = Array.from(instance.getDropElement().querySelectorAll('li[data-key] span'), (span: Element) => span.textContent);
+    instance.setSelects([false]);
+    return { labels, selected: instance.getSelects() };
+  });
+  expect(result).toEqual({ labels: ['true', 'false'], selected: [false] });
+});
+
 test('virtual setData, refresh, and filtering retain the active list and scroll listeners', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { multipleSelect } = (window as any).auditLibrary;
