@@ -611,7 +611,11 @@ export class MultipleSelectInstance {
   protected getListRows(): HtmlStruct[] {
     const rows: HtmlStruct[] = [];
     this.updateData = [];
-    this.data?.forEach(dataRow => rows.push(...this.initListItem(dataRow)));
+    this.data?.forEach(dataRow => {
+      for (const row of this.initListItem(dataRow)) {
+        rows.push(row);
+      }
+    });
 
     // when infinite scroll is enabled, we'll add an empty <li> element (that will never be clickable)
     // so that scrolling to the last valid item will NOT automatically scroll back to the top of the list.
@@ -728,7 +732,11 @@ export class MultipleSelectInstance {
       }
       htmlBlocks.push(liBlock);
 
-      (dataRow as OptGroupRowData).children.forEach(child => htmlBlocks.push(...this.initListItem(child, 1)));
+      (dataRow as OptGroupRowData).children.forEach(child => {
+        for (const childBlock of this.initListItem(child, 1)) {
+          htmlBlocks.push(childBlock);
+        }
+      });
 
       return htmlBlocks;
     }
