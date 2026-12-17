@@ -110,7 +110,7 @@ export class MultipleSelectInstance {
   ) {
     this.originalParent = this.elm.parentNode;
     this.originalNextSibling = this.elm.nextSibling;
-    this.originalStyleAttribute = this.elm.getAttribute('style');
+    this.originalStyleAttribute = typeof this.elm.getAttribute === 'function' ? this.elm.getAttribute('style') : null;
     this.options = { ...getDefaultOptions(), ...this.elm.dataset, ...options } as MultipleSelectOption;
     this._bindEventService = new BindingEventService({ distinctEvent: true });
   }
