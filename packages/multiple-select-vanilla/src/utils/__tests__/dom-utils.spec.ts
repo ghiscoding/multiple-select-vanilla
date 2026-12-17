@@ -16,7 +16,7 @@ import {
   omitProp,
   toggleElement,
   windowScrollPosition,
-} from '../utils/domUtils.js';
+} from '../domUtils.js';
 
 describe('DOM utilities', () => {
   it('creates nested elements with properties and attributes', () => {

@@ -8,7 +8,7 @@ import {
   removeDiacritics,
   removeUndefined,
   setDataKeys,
-} from '../utils/utils.js';
+} from '../utils.js';
 
 describe('setDataKeys', () => {
   it('assigns keys to options and groups while preserving visibility and skipping dividers and whitespace', () => {

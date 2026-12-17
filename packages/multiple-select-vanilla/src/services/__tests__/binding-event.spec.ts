@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { BindingEventService } from '../services/binding-event.service.js';
+import { BindingEventService } from '../binding-event.service.js';
 
 describe('BindingEventService', () => {
   it('binds multiple events and elements, then removes a selected group', () => {

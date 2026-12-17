@@ -3,21 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MultipleSelectInstance } from '../MultipleSelectInstance.js';
 import type { OptGroupRowData, OptionRowData } from '../models/interfaces.js';
 import { multipleSelect } from '../multiple-select.js';
-
-const originalScrollIntoView = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+import { cleanupTestDOM, mockScrollIntoView } from './test-helpers.js';
 
 beforeEach(() => {
-  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, writable: true, value: vi.fn() });
+  mockScrollIntoView(HTMLElement.prototype);
 });
 
-afterEach(() => {
-  document.body.replaceChildren();
-  if (originalScrollIntoView) {
-    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView);
-  } else {
-    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
-  }
-});
+afterEach(cleanupTestDOM);
 
 describe('component setup and lifecycle coverage', () => {
   it('applies source attributes, configured classes, labels, widths, and disabled state', () => {
@@ -313,7 +305,7 @@ describe('component setup and lifecycle coverage', () => {
     const instance = multipleSelect('select', { container: '#modal', onBeforeClose: beforeClose, onClose }) as MultipleSelectInstance;
     const drop = instance.getDropElement()!;
     const parent = instance.getParentElement();
-    drop.querySelector<HTMLElement>('li[data-key]')!.scrollIntoView = vi.fn();
+    mockScrollIntoView(drop.querySelector<HTMLElement>('li[data-key]')!);
     await instance.open(null);
     expect(drop.parentElement).toBe(document.querySelector('#modal'));
     instance.close('custom');
@@ -403,7 +395,7 @@ describe('component setup and lifecycle coverage', () => {
     vi.useFakeTimers();
     const onBeforeOpen = vi.fn();
     const instance = multipleSelect('select', { onBeforeOpen }) as MultipleSelectInstance;
-    instance.getDropElement()!.querySelector<HTMLElement>('li[data-key]')!.scrollIntoView = vi.fn();
+    mockScrollIntoView(instance.getDropElement()!.querySelector<HTMLElement>('li[data-key]')!);
     try {
       const canceledOpen = instance.open(100);
       const immediateOpen = instance.open(0);
@@ -446,7 +438,7 @@ describe('component setup and lifecycle coverage', () => {
     const instance = multipleSelect('select', { filter: true, onFilter }) as MultipleSelectInstance;
     const drop = instance.getDropElement()!;
     for (const row of drop.querySelectorAll<HTMLElement>('li[data-key]')) {
-      row.scrollIntoView = vi.fn();
+      mockScrollIntoView(row);
     }
     const search = drop.querySelector<HTMLInputElement>('.ms-search input')!;
     search.value = 'stale';
@@ -464,7 +456,7 @@ describe('component setup and lifecycle coverage', () => {
     const instance = multipleSelect('select', { showClear: true, onClear, onClose }) as MultipleSelectInstance;
     const drop = instance.getDropElement()!;
     for (const row of drop.querySelectorAll<HTMLElement>('li[data-key]')) {
-      row.scrollIntoView = vi.fn();
+      mockScrollIntoView(row);
     }
     instance.setSelects(['A']);
     instance.getParentElement().querySelector<HTMLElement>('.ms-icon-close')!.click();
@@ -539,7 +531,7 @@ describe('component setup and lifecycle coverage', () => {
     }) as MultipleSelectInstance;
     const drop = instance.getDropElement()!;
     for (const row of drop.querySelectorAll<HTMLElement>('li[data-key]')) {
-      row.scrollIntoView = vi.fn();
+      mockScrollIntoView(row);
     }
     const search = drop.querySelector<HTMLInputElement>('.ms-search input')!;
     search.value = 'Bet';
@@ -549,7 +541,7 @@ describe('component setup and lifecycle coverage', () => {
     expect(onClose).toHaveBeenCalledExactlyOnceWith('key.enter');
 
     for (const row of drop.querySelectorAll<HTMLElement>('li[data-key]')) {
-      row.scrollIntoView = vi.fn();
+      mockScrollIntoView(row);
     }
     await instance.open(null);
     onBlur.mockClear();
@@ -564,7 +556,7 @@ describe('component setup and lifecycle coverage', () => {
     const instance = multipleSelect('select', { filter: true, showOkButton: true }) as MultipleSelectInstance;
     const drop = instance.getDropElement()!;
     for (const row of drop.querySelectorAll<HTMLElement>('li[data-key]')) {
-      row.scrollIntoView = vi.fn();
+      mockScrollIntoView(row);
     }
     await instance.open(null);
     const okButton = drop.querySelector<HTMLButtonElement>('.ms-ok-button')!;
@@ -584,7 +576,7 @@ describe('component setup and lifecycle coverage', () => {
     const instance = multipleSelect('select') as MultipleSelectInstance;
     const drop = instance.getDropElement()!;
     for (const row of drop.querySelectorAll<HTMLElement>('li[data-key]')) {
-      row.scrollIntoView = vi.fn();
+      mockScrollIntoView(row);
     }
     await instance.open(null);
     const beta = drop.querySelector<HTMLElement>('li[data-key="option_1"] span')!;

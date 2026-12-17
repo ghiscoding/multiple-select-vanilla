@@ -58,6 +58,9 @@ jobs:
       - name: Run Unit Tests
         run: pnpm test:unit:coverage
 
+      - name: Type Check Unit Tests
+        run: pnpm test:unit:types
+
       - name: Upload test coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
         with:
