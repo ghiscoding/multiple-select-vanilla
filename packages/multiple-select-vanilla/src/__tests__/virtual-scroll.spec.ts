@@ -9,6 +9,34 @@ afterEach(() => {
 });
 
 describe('VirtualScroll', () => {
+  it('renders a partial final cluster without reading beyond the available rows', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20);
+    const list = document.createElement('ul');
+    document.body.append(list);
+    const source: HtmlStruct[] = Array.from({ length: 201 }, (_, i) => ({ tagName: 'li', props: { textContent: `Item ${i}` } }));
+    const outOfBounds = vi.fn();
+    const rows = new Proxy(source, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/.test(key) && Number(key) >= target.length) {
+          outOfBounds(key);
+        }
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    const scroll = new VirtualScroll({ rows, contentEl: list, scrollEl: list, callback: vi.fn() });
+    try {
+      list.scrollTop = 3000;
+      list.dispatchEvent(new Event('scroll'));
+      expect(scroll.dataStart).toBe(150);
+      expect(scroll.dataEnd).toBe(350);
+      expect(list.querySelectorAll('li:not(.virtual-scroll-top)')).toHaveLength(51);
+      expect(list.lastElementChild?.textContent).toBe('Item 200');
+      expect(outOfBounds).not.toHaveBeenCalled();
+    } finally {
+      scroll.destroy();
+    }
+  });
+
   it('updates the bottom spacer without replacing unchanged visible rows', () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20);
     const list = document.createElement('ul');
