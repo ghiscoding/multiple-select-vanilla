@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { deepCopy, findByParam, objectRemoveEmptyProps, removeDiacritics, setDataKeys } from '../utils/utils.js';
+import {
+  compareObjects,
+  deepCopy,
+  findByParam,
+  isDefined,
+  objectRemoveEmptyProps,
+  removeDiacritics,
+  removeUndefined,
+  setDataKeys,
+} from '../utils/utils.js';
 
 describe('setDataKeys', () => {
   it('assigns keys to options and groups while preserving visibility and skipping dividers and whitespace', () => {
@@ -33,6 +42,16 @@ describe('findByParam', () => {
 });
 
 describe('data helpers', () => {
+  it('compares shared properties and optionally requires equal property counts', () => {
+    expect(compareObjects({ value: 1 }, { value: 1, extra: true })).toBe(true);
+    expect(compareObjects({ value: 1 }, { value: 1, extra: true }, true)).toBe(false);
+    expect(compareObjects({ value: 1 }, { value: 2 })).toBe(false);
+    expect(isDefined(0)).toBe(true);
+    expect(isDefined(false)).toBe(true);
+    expect(isDefined('')).toBe(false);
+    expect(isDefined(null)).toBe(false);
+  });
+
   it('copies nested objects and arrays without sharing references', () => {
     const original = { nested: [{ value: 1 }], callback: () => 1 };
     const copy = deepCopy(original);
@@ -47,6 +66,14 @@ describe('data helpers', () => {
       zero: 0,
       disabled: false,
     });
+    expect(objectRemoveEmptyProps({ empty: '', nil: null, zero: 0 })).toEqual({ zero: 0 });
+    expect(objectRemoveEmptyProps('unchanged')).toBe('unchanged');
+  });
+
+  it('removes empty and nullish values in place while retaining false and zero', () => {
+    const value = { empty: '', missing: undefined, nil: null, zero: 0, disabled: false };
+    expect(removeUndefined(value)).toBe(value);
+    expect(value).toEqual({ zero: 0, disabled: false });
   });
 
   it('normalizes accents and delegates to a custom parser when provided', () => {
@@ -54,5 +81,18 @@ describe('data helpers', () => {
     expect(removeDiacritics('Crème brûlée')).toBe('Creme brulee');
     expect(removeDiacritics('Crème', parser)).toBe('custom');
     expect(parser).toHaveBeenCalledExactlyOnceWith('Crème');
+    expect(removeDiacritics(7 as unknown as string)).toBe(7);
+  });
+
+  it('reports when the platform does not provide String.normalize', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(String.prototype, 'normalize');
+    Reflect.deleteProperty(String.prototype, 'normalize');
+    try {
+      expect(() => removeDiacritics('plain text')).toThrow(/function is not defined/);
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(String.prototype, 'normalize', descriptor);
+      }
+    }
   });
 });

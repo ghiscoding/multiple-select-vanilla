@@ -47,8 +47,10 @@ describe('BindingEventService', () => {
     expect(first).toHaveBeenCalledOnce();
     expect(second).not.toHaveBeenCalled();
     expect(service.boundedEvents).toHaveLength(1);
+    expect(service.hasBinding(button, 'click')).toBe(true);
     service.unbind(button);
     expect(service.hasBinding(button)).toBe(false);
+    service.unbind();
   });
 
   it('supports binding new controls after disposal', () => {
