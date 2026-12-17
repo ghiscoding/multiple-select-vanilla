@@ -41,7 +41,7 @@ describe('multiple select', () => {
     }
   });
 
-  it('does not retain changing selection summaries in the decoded label cache', () => {
+  it('updates decoded selection summaries for each selection', () => {
     document.body.innerHTML = '<select multiple></select>';
     const instance = multipleSelect('select', {
       data: [
@@ -53,9 +53,7 @@ describe('multiple select', () => {
       placeholder: 'Choose &amp; select',
     }) as MultipleSelectInstance;
     try {
-      const cache = (instance as any).decodedText as Map<string, string>;
       expect(instance.getParentElement().querySelector('.ms-choice span')?.textContent).toBe('Choose & select');
-      const initialSize = cache.size;
       for (const values of [
         ['a', 'b'],
         ['a', 'c'],
@@ -67,34 +65,63 @@ describe('multiple select', () => {
           values.map(value => ({ a: 'A & one', b: 'B & two', c: 'C & three' })[value as 'a' | 'b' | 'c']).join(', '),
         );
       }
-      expect(cache.size).toBe(initialSize);
-      expect(cache.has('A &amp; one, B &amp; two')).toBe(false);
-      expect(cache.has('A &amp; one')).toBe(true);
     } finally {
       instance.destroy();
     }
   });
 
-  it('bounds decoded label caching as option labels change', () => {
+  it('decodes mutable, duplicate, and primitive option labels by current row text', () => {
     document.body.innerHTML = '<select multiple></select>';
-    const data = [{ text: 'Initial &amp; label', value: 'a' }];
+    const data = [
+      { text: 'Shared &amp; label', value: 'a' },
+      { text: 'Shared &amp; label', value: 'b' },
+    ];
     const instance = multipleSelect('select', { data }) as MultipleSelectInstance;
-    const cache = (instance as any).decodedText as Map<string, string>;
     try {
-      for (let i = 0; i < 1100; i++) {
-        data[0].text = `Label ${i} &amp; text`;
-        instance.setSelects([`Label ${i} & text`], 'text');
-      }
-      expect(cache.size).toBe(1000);
-      expect(cache.has('Initial &amp; label')).toBe(true);
-      expect(cache.has('Label 1099 &amp; text')).toBe(false);
+      instance.setSelects(['Shared & label'], 'text');
+      expect(instance.getSelects()).toEqual(['a', 'b']);
+
+      data[0].text = 'Changed &amp; label';
+      instance.setSelects(['Changed & label'], 'text');
       expect(instance.getSelects()).toEqual(['a']);
-      instance.setSelects(['Initial & label'], 'text');
-      expect(instance.getSelects()).toEqual([]);
-      instance.setData([{ text: 'Fresh &amp; label', value: 'b' }]);
-      expect(cache.has('Initial &amp; label')).toBe(false);
-      expect(cache.has('Fresh &amp; label')).toBe(true);
+      instance.setSelects(['Shared & label'], 'text');
+      expect(instance.getSelects()).toEqual(['b']);
+
+      instance.setData([42, { text: 'Fresh &amp; label', value: 'fresh' }]);
+      instance.setSelects(['42', 'Fresh & label'], 'text');
+      expect(instance.getSelects()).toEqual([42, 'fresh']);
+
+      instance.refresh();
+      instance.setSelects(['42', 'Fresh & label'], 'text');
+      expect(instance.getSelects()).toEqual([42, 'fresh']);
     } finally {
+      instance.destroy();
+    }
+  });
+
+  it('reuses decoded labels beyond the cache cap during repeated text selection', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const data = Array.from({ length: 3000 }, (_, index) => ({ text: `A &amp; ${index}`, value: String(index) }));
+    const instance = multipleSelect('select', { data }) as MultipleSelectInstance;
+    const originalCreateElement = document.createElement;
+    let textareas = 0;
+    document.createElement = ((tagName: string, ...args: any[]) => {
+      if (tagName === 'textarea') {
+        textareas++;
+      }
+      return originalCreateElement.call(document, tagName, ...args);
+    }) as typeof document.createElement;
+
+    try {
+      instance.setSelects(['A & 2000'], 'text');
+      textareas = 0;
+      for (let i = 0; i < 5; i++) {
+        instance.setSelects(['A & 2000'], 'text');
+      }
+      expect(textareas).toBe(0);
+      expect(instance.getSelects()).toEqual(['2000']);
+    } finally {
+      document.createElement = originalCreateElement;
       instance.destroy();
     }
   });
