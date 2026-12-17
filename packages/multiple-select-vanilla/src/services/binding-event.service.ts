@@ -67,16 +67,15 @@ export class BindingEventService {
     if (!elementOrElements) {
       return;
     }
-    const elements = new Set(
+    const elements =
       typeof (elementOrElements as NodeListOf<Element>).forEach === 'function'
-        ? Array.from(elementOrElements as NodeListOf<Element>)
-        : [elementOrElements as Element],
-    );
+        ? new Set(Array.from(elementOrElements as NodeListOf<Element>))
+        : undefined;
     const eventNames = eventNameOrNames && (Array.isArray(eventNameOrNames) ? eventNameOrNames : [eventNameOrNames]);
     for (let i = this._boundedEvents.length - 1; i >= 0; i--) {
       const event = this._boundedEvents[i];
       if (
-        elements.has(event.element) &&
+        (elements ? elements.has(event.element) : event.element === elementOrElements) &&
         (!eventNames || eventNames.includes(event.eventName)) &&
         (!listener || event.listener === listener)
       ) {

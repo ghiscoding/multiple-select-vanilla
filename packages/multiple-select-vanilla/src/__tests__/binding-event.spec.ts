@@ -36,6 +36,33 @@ describe('BindingEventService', () => {
     expect(second).toHaveBeenCalledOnce();
   });
 
+  it('unbinds matching events from a node list while retaining other bindings', () => {
+    document.body.innerHTML = '<button class="target"></button><button class="target"></button><button></button>';
+    const buttons = document.querySelectorAll('button');
+    const targets = document.querySelectorAll<HTMLButtonElement>('.target');
+    const service = new BindingEventService();
+    const removed = vi.fn();
+    const retained = vi.fn();
+    service.bind(buttons, ['click', 'focus'], removed, { capture: true });
+    service.bind(buttons, 'click', retained);
+
+    service.unbind(targets, ['click'], removed);
+    for (const button of buttons) {
+      button.click();
+      button.dispatchEvent(new Event('focus'));
+    }
+    expect(removed).toHaveBeenCalledTimes(4);
+    expect(retained).toHaveBeenCalledTimes(3);
+    expect(service.hasBinding(targets[0], 'focus')).toBe(true);
+    expect(service.hasBinding(targets[1], 'click')).toBe(true);
+
+    service.unbind(targets);
+    expect(service.hasBinding(targets[0])).toBe(false);
+    expect(service.hasBinding(targets[1])).toBe(false);
+    expect(service.hasBinding(buttons[2], 'click')).toBe(true);
+    service.dispose();
+  });
+
   it('enforces distinct events and respects changes to the exposed binding list', () => {
     const button = document.createElement('button');
     const service = new BindingEventService({ distinctEvent: true });
