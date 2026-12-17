@@ -1374,7 +1374,7 @@ export class MultipleSelectInstance {
           isLazyPending = false;
           // when data is ready, remove spinner & update dropdown and selection
           this._isLazyLoaded = true;
-          this.dropElm?.querySelector('.ms-loading')?.remove();
+          this.removeLazyStatus();
           this.setData(data, true);
         },
         // reject callback
@@ -1384,8 +1384,7 @@ export class MultipleSelectInstance {
           }
           isLazyPending = false;
           // on reject, remove spinner and show error message & icon
-          this.dropElm?.querySelector('.ms-loading')?.remove();
-          this.dropElm?.querySelector('.ms-lazy-failed')?.remove();
+          this.removeLazyStatus();
 
           const failedElm = createDomElement('div', { className: 'ms-lazy-failed' });
           failedElm.appendChild(createDomElement('div', { className: 'ms-icon ms-icon-lazy-failed' }));
@@ -2009,6 +2008,10 @@ export class MultipleSelectInstance {
     this._checkAll(false);
   }
 
+  private removeLazyStatus() {
+    this.dropElm?.querySelectorAll('.ms-loading, .ms-lazy-failed').forEach(elm => elm.remove());
+  }
+
   /**
    * Replace the current data/options with a new data set and re-render the dropdown.
    * @param data - The new data to load (array of options, object, string array, or group array).
@@ -2025,8 +2028,7 @@ export class MultipleSelectInstance {
     this.ulElm?.remove();
     this.options.data = data;
     this.fromHtml = false;
-    this.dropElm?.querySelector('.ms-loading')?.remove();
-    this.dropElm?.querySelector('.ms-lazy-failed')?.remove();
+    this.removeLazyStatus();
     this.initializeDataAndSelection();
     this._currentSelectedElm = undefined;
     this.lastFocusedItemKey = '';

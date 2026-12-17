@@ -52,6 +52,13 @@ export function objectRemoveEmptyProps(obj: any, clearProps?: string[]) {
 
 export function setDataKeys(data: any[]) {
   let total = 0;
+  const setOptionKey = (row: any, key: string) => {
+    row.visible = typeof row.visible === 'undefined' ? true : row.visible;
+    if (!row.divider) {
+      row._key = key;
+      total += 1;
+    }
+  };
 
   data.forEach((row, i) => {
     if (row.type === 'optgroup') {
@@ -60,21 +67,11 @@ export function setDataKeys(data: any[]) {
 
       row.children.forEach((child: any, j: number) => {
         if (child) {
-          child.visible = typeof child.visible === 'undefined' ? true : child.visible;
-
-          if (!child.divider) {
-            child._key = `option_${i}_${j}`;
-            total += 1;
-          }
+          setOptionKey(child, `option_${i}_${j}`);
         }
       });
     } else {
-      row.visible = typeof row.visible === 'undefined' ? true : row.visible;
-
-      if (!row.divider) {
-        row._key = `option_${i}`;
-        total += 1;
-      }
+      setOptionKey(row, `option_${i}`);
     }
   });
 
