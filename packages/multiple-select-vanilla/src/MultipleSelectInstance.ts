@@ -1777,56 +1777,8 @@ export class MultipleSelectInstance {
     this.updateListVisibility();
 
     if (this.virtualScroll) {
-      if (rows) {
-        this.virtualScroll.rows = rows;
-      } else if (!this.refreshCachedVirtualRows()) {
-        this.virtualScroll.rows = this.getListRows();
-      }
+      this.virtualScroll.rows = rows ?? this.getListRows();
     }
-  }
-
-  private refreshCachedVirtualRows() {
-    const virtualScroll = this.virtualScroll;
-    const data = this.data;
-    if (
-      !virtualScroll ||
-      !data ||
-      this.initListItem !== MultipleSelectInstance.prototype.initListItem ||
-      this.isRenderAsHtml ||
-      this.options.cssStyler !== defaultCssStyler
-    ) {
-      return false;
-    }
-
-    const extraRows = (this.options.infiniteScroll ? 1 : 0) + 1;
-    if (virtualScroll.rows.length !== data.length + extraRows) {
-      return false;
-    }
-
-    for (let i = 0; i < data.length; i++) {
-      const row = data[i];
-      if (isOptGroup(row) || row.divider || !row.visible) {
-        return false;
-      }
-
-      const cached = this.rowCache.get(row);
-      if (cached?.rows.length !== 1 || virtualScroll.rows[i] !== cached.rows[0]) {
-        return false;
-      }
-
-      if (!this.isCachedOptionRowCurrent(row, 0, row.title || '', cached)) {
-        const updateDataLength = this.updateData.length;
-        let refreshedRows: HtmlStruct[];
-        try {
-          refreshedRows = this.initListItem(row);
-        } finally {
-          this.updateData.length = updateDataLength;
-        }
-        virtualScroll.rows[i] = refreshedRows[0];
-      }
-    }
-
-    return true;
   }
 
   private get selectAllIconClass() {
