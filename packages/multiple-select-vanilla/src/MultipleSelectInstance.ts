@@ -1246,13 +1246,14 @@ export class MultipleSelectInstance {
   }
 
   protected handleOnChange(eventName: string, item?: ClickedGroup | ClickedOption) {
+    const selection =
+      this.getSelects === DEFAULT_GET_SELECTS
+        ? this.getSelectedValuesAndLabels()
+        : { labels: this.getSelects('text'), values: this.getSelects('value') };
     this.options.onChange({
       eventName,
       item,
-      selection: {
-        labels: this.getSelects('text'),
-        values: this.getSelects('value'),
-      },
+      selection,
     });
   }
 
@@ -1634,10 +1635,14 @@ export class MultipleSelectInstance {
 
   protected update(ignoreTrigger = false) {
     const valueSelects = this.getSelects();
-    let textSelects = this.getSelects('text');
-
+    let textSelects: string[];
     if (this.options.displayValues) {
       textSelects = valueSelects as string[];
+      if (this.getSelects !== DEFAULT_GET_SELECTS) {
+        this.getSelects('text');
+      }
+    } else {
+      textSelects = this.getSelects('text');
     }
 
     const spanElm = this.choiceElm?.querySelector<HTMLSpanElement>('span');
@@ -1824,23 +1829,59 @@ export class MultipleSelectInstance {
     const values: Array<string | number | boolean> = [];
     for (const row of this.data || []) {
       if (isOptGroup(row)) {
-        const selectedChildren = row.children.filter(child => child?.selected);
-        if (!selectedChildren.length) {
-          continue;
+        let selectedChildren = 0;
+        let selectedLabels: string[] | undefined;
+        for (const child of row.children) {
+          if (!child?.selected) {
+            continue;
+          }
+          selectedChildren++;
+
+          if (type === 'value' || this.options.single) {
+            values.push(type === 'value' ? child._value || child[type] : child[type]);
+          } else {
+            (selectedLabels ??= []).push(child.text);
+          }
         }
 
-        if (type === 'value' || this.options.single) {
-          for (const child of selectedChildren) {
-            values.push(type === 'value' ? child._value || child[type] : child[type]);
-          }
-        } else {
-          values.push(['[', row.label, `: ${selectedChildren.map(child => child[type]).join(', ')}`, ']'].join(''));
+        if (selectedChildren && type === 'text' && !this.options.single) {
+          values.push(['[', row.label, `: ${selectedLabels?.join(', ') ?? ''}`, ']'].join(''));
         }
       } else if (row.selected) {
         values.push(type === 'value' ? row._value || row[type] : row[type]);
       }
     }
     return values as T extends 'text' ? string[] : Array<string | number | boolean>;
+  }
+
+  private getSelectedValuesAndLabels() {
+    const labels: string[] = [];
+    const values: Array<string | number | boolean> = [];
+
+    for (const row of this.data || []) {
+      if (isOptGroup(row)) {
+        let selectedLabels: string[] | undefined;
+        for (const child of row.children) {
+          if (!child?.selected) {
+            continue;
+          }
+          values.push(child._value || child.value);
+          if (this.options.single) {
+            labels.push(child.text);
+          } else {
+            (selectedLabels ??= []).push(child.text);
+          }
+        }
+        if (selectedLabels?.length) {
+          labels.push(['[', row.label, `: ${selectedLabels.join(', ')}`, ']'].join(''));
+        }
+      } else if (row.selected) {
+        values.push(row._value || row.value);
+        labels.push(row.text);
+      }
+    }
+
+    return { labels, values };
   }
 
   setSelects(values: any[], type = 'value', ignoreTrigger = false) {
@@ -2348,3 +2389,5 @@ export class MultipleSelectInstance {
     return this.options.selectAllText || this.options.formatSelectAll();
   }
 }
+
+const DEFAULT_GET_SELECTS = MultipleSelectInstance.prototype.getSelects;

@@ -553,6 +553,188 @@ describe('multiple select', () => {
     instance.destroy();
   });
 
+  it('retrieves grouped selections without filtered or mapped child arrays', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const instance = multipleSelect('select', {
+      data: [
+        {
+          type: 'optgroup',
+          label: 'Group',
+          children: [
+            { text: 'One', value: 'one', selected: true },
+            { text: 'Two', value: 'two', selected: false },
+            { text: 'Three', value: 'three', selected: true },
+          ],
+        },
+      ] as any,
+    }) as MultipleSelectInstance;
+    const filter = vi.spyOn(Array.prototype, 'filter');
+    const map = vi.spyOn(Array.prototype, 'map');
+
+    try {
+      const values = instance.getSelects();
+      const valueFilterCalls = filter.mock.calls.length;
+      const valueMapCalls = map.mock.calls.length;
+      filter.mockClear();
+      map.mockClear();
+      const labels = instance.getSelects('text');
+      const labelFilterCalls = filter.mock.calls.length;
+      const labelMapCalls = map.mock.calls.length;
+
+      expect(values).toEqual(['one', 'three']);
+      expect(labels).toEqual(['[Group: One, Three]']);
+      expect(valueFilterCalls + valueMapCalls + labelFilterCalls + labelMapCalls).toBe(0);
+    } finally {
+      filter.mockRestore();
+      map.mockRestore();
+      instance.destroy();
+    }
+  });
+
+  it('collects callback labels and values in one selection pass', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    let selectedReads = 0;
+    const data = Array.from({ length: 1000 }, (_, index) => {
+      const row = { text: `Item ${index}`, value: String(index) };
+      Object.defineProperty(row, 'selected', {
+        get: () => {
+          selectedReads++;
+          return index % 2 === 0;
+        },
+        set: () => {},
+        configurable: true,
+      });
+      return row;
+    });
+    const onChange = vi.fn();
+    const instance = multipleSelect('select', { data, onChange }) as MultipleSelectInstance;
+    selectedReads = 0;
+    try {
+      (instance as any).handleOnChange('profile');
+      const selection = onChange.mock.calls[0][0].selection;
+      expect(selectedReads).toBe(data.length);
+      expect(selection.labels).toHaveLength(500);
+      expect(selection.values).toHaveLength(500);
+      expect(selection.labels[0]).toBe('Item 0');
+      expect(selection.values[499]).toBe('998');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('preserves grouped labels and value order in change callbacks', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const onChange = vi.fn();
+    const instance = multipleSelect('select', {
+      data: [
+        { text: 'Before', value: 'before', selected: true },
+        {
+          type: 'optgroup',
+          label: 'Group',
+          children: [
+            { text: 'One', value: 'one', selected: true },
+            { text: 'Two', value: 'two', selected: true },
+            { text: 'Unselected', value: 'unselected' },
+          ],
+        },
+        { text: 'After', value: 'after', selected: true },
+      ] as any,
+      onChange,
+    }) as MultipleSelectInstance;
+    try {
+      (instance as any).handleOnChange('grouped');
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({
+        eventName: 'grouped',
+        item: undefined,
+        selection: {
+          labels: ['Before', '[Group: One, Two]', 'After'],
+          values: ['before', 'one', 'two', 'after'],
+        },
+      });
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('lists selected single-select group children individually in change callbacks', () => {
+    document.body.innerHTML = '<select></select>';
+    const onChange = vi.fn();
+    const instance = multipleSelect('select', {
+      data: [
+        {
+          type: 'optgroup',
+          label: 'Group',
+          children: [
+            { text: 'One', value: 'one', selected: true },
+            { text: 'Two', value: 'two' },
+          ],
+        },
+      ] as any,
+      onChange,
+    }) as MultipleSelectInstance;
+    try {
+      (instance as any).handleOnChange('single-group');
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({
+        eventName: 'single-group',
+        item: undefined,
+        selection: { labels: ['One'], values: ['one'] },
+      });
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('skips the unused text selection scan with displayValues enabled', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    let selectedReads = 0;
+    const data = Array.from({ length: 10 }, (_, index) => {
+      const row = { text: `Item ${index}`, value: String(index) };
+      Object.defineProperty(row, 'selected', {
+        get: () => {
+          selectedReads++;
+          return false;
+        },
+        set: () => {},
+        configurable: true,
+      });
+      return row;
+    });
+    const instance = multipleSelect('select', { data, displayValues: true }) as MultipleSelectInstance;
+    selectedReads = 0;
+    try {
+      (instance as any).update(true);
+      expect(selectedReads).toBe(data.length * 2);
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('preserves getSelects overrides in update and change callbacks', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const onChange = vi.fn();
+    const instance = multipleSelect('select', { data: ['item'], displayValues: true, onChange }) as MultipleSelectInstance;
+    const calls: Array<'text' | 'value'> = [];
+    instance.getSelects = ((type: 'text' | 'value' = 'value') => {
+      calls.push(type);
+      return type === 'text' ? ['override label'] : ['override value'];
+    }) as typeof instance.getSelects;
+    try {
+      (instance as any).handleOnChange('override');
+      expect(calls).toEqual(['text', 'value']);
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({
+        eventName: 'override',
+        item: undefined,
+        selection: { labels: ['override label'], values: ['override value'] },
+      });
+
+      calls.length = 0;
+      (instance as any).update(true);
+      expect(calls).toEqual(['value', 'text', 'value']);
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it('builds rows for an optgroup larger than the function argument limit', () => {
     document.body.innerHTML = '<select multiple></select>';
     const instance = multipleSelect('select', {
