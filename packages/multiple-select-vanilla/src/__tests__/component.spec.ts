@@ -505,6 +505,24 @@ describe('multiple select', () => {
     instance.destroy();
   });
 
+  it('builds rows for an optgroup larger than the function argument limit', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const instance = multipleSelect('select', {
+      data: [{ type: 'optgroup', label: 'Large', children: [{ text: 'Item', value: 'item' }] }],
+    }) as MultipleSelectInstance;
+    try {
+      const group = (instance.getData() as any[])[0];
+      group.children = Array.from({ length: 150000 }, () => group.children[0]);
+      const rows = (instance as any).getListRows();
+      expect(rows).toHaveLength(150002);
+      expect(rows[0].children[0].children[1].props.textContent).toBe('Large');
+      expect(rows[150000].children[0].children[1].props.textContent).toBe('Item');
+      expect(rows[150001].props.className).toBe('ms-no-results');
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it('synchronizes selections and emits native and callback events', () => {
     document.body.innerHTML = '<select multiple><option value="a">Alpha</option><option value="b">Beta</option></select>';
     const select = document.querySelector('select')!;
