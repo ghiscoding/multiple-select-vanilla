@@ -9,6 +9,58 @@ afterEach(() => {
 });
 
 describe('multiple select', () => {
+  it('keeps option, optgroup, and Select All icons synchronized with selection', () => {
+    document.body.innerHTML =
+      '<select multiple><optgroup label="Group">\n<option selected value="a">A</option>\n<option value="b">B</option>\n</optgroup></select>';
+    const onOptgroupClick = vi.fn();
+    const instance = multipleSelect('select', { onOptgroupClick }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const group = drop.querySelector('[data-key="group_0"]')!;
+    const selectAll = drop.querySelector('.ms-select-all')!;
+    const option = drop.querySelector('input[value="b"]')!.closest('li')!;
+    const icon = (row: Element) => row.querySelector('.icon-checkbox-container .ms-icon')?.className;
+    try {
+      expect(icon(group)).toBe('ms-icon ms-icon-partial-group');
+      expect(icon(selectAll)).toBe('ms-icon ms-icon-partial-all');
+      expect(group.getAttribute('aria-selected')).toBe('false');
+
+      group.querySelector('input')!.click();
+      expect(instance.getSelects()).toEqual(['a', 'b']);
+      expect(icon(group)).toBe('ms-icon ms-icon-check');
+      expect(icon(option)).toBe('ms-icon ms-icon-check');
+      expect(icon(selectAll)).toBe('ms-icon ms-icon-check');
+      expect(group.getAttribute('aria-selected')).toBe('true');
+      expect(selectAll.querySelector('input')!.getAttribute('aria-checked')).toBe('true');
+      expect(onOptgroupClick).toHaveBeenCalledOnce();
+
+      instance.uncheck('b');
+      expect(icon(group)).toBe('ms-icon ms-icon-partial-group');
+      expect(icon(option)).toBe('ms-icon ms-icon-uncheck');
+      expect(icon(selectAll)).toBe('ms-icon ms-icon-partial-all');
+      instance.uncheckAll();
+      expect(icon(group)).toBe('ms-icon ms-icon-uncheck');
+      expect(icon(selectAll)).toBe('ms-icon ms-icon-uncheck');
+    } finally {
+      instance.destroy();
+    }
+  });
+
+  it('renders the radio icon and moves it when the selection changes', () => {
+    document.body.innerHTML = '<select><option selected value="a">A</option><option value="b">B</option></select>';
+    const instance = multipleSelect('select', { singleRadio: true }) as MultipleSelectInstance;
+    const drop = instance.getDropElement()!;
+    const icon = (key: string) => drop.querySelector(`li[data-key="${key}"] .icon-checkbox-container.radio .ms-icon`)?.className;
+    try {
+      expect(icon('option_0')).toBe('ms-icon ms-icon-radio');
+      expect(icon('option_1')).toBe('ms-icon ms-icon-uncheck');
+      instance.check('b');
+      expect(icon('option_0')).toBe('ms-icon ms-icon-uncheck');
+      expect(icon('option_1')).toBe('ms-icon ms-icon-radio');
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it('keeps the configured dropdown width while lazy data is loading without a list', async () => {
     document.body.innerHTML = '<select multiple></select>';
     const lazyData = vi.fn();

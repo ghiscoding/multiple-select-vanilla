@@ -35,6 +35,18 @@ function isOptGroup(row: OptionRowData | OptGroupRowData): row is OptGroupRowDat
   return row.type === 'optgroup';
 }
 
+function selectionIconClass(checked: boolean, checkedIcon: 'check' | 'radio' = 'check', partialIcon?: 'partial-all' | 'partial-group') {
+  return `ms-icon ms-icon-${checked ? checkedIcon : (partialIcon ?? 'uncheck')}`;
+}
+
+function checkboxIconContainer(input: HtmlStruct, iconClass: string, radio = false): HtmlStruct {
+  return {
+    tagName: 'div',
+    props: { className: radio ? 'icon-checkbox-container radio' : 'icon-checkbox-container' },
+    children: [input, { tagName: 'div', props: { className: iconClass } }],
+  };
+}
+
 export class MultipleSelectInstance {
   protected _bindEventService: BindingEventService;
   protected _isOpen = false;
@@ -680,19 +692,10 @@ export class MultipleSelectInstance {
         };
 
         const hasPartialGroupSelected = (dataRow as OptGroupRowData).children.some(child => child?.selected);
-        itemOrGroupBlock = {
-          tagName: 'div',
-          props: { className: 'icon-checkbox-container' },
-          children: [
-            inputCheckboxStruct,
-            {
-              tagName: 'div',
-              props: {
-                className: `ms-icon ${isChecked ? 'ms-icon-check' : `ms-icon-${hasPartialGroupSelected ? 'partial-group' : 'uncheck'}`}`,
-              },
-            },
-          ],
-        };
+        itemOrGroupBlock = checkboxIconContainer(
+          inputCheckboxStruct,
+          selectionIconClass(isChecked, 'check', hasPartialGroupSelected ? 'partial-group' : undefined),
+        );
       }
 
       if (!classes.includes('hide-radio') && (this.options.hideOptgroupCheckboxes || this.options.single)) {
@@ -762,22 +765,6 @@ export class MultipleSelectInstance {
       inputBlock.attrs = { checked: 'checked' };
     }
 
-    const iconContainerBlock: HtmlStruct = {
-      tagName: 'div',
-      props: {
-        className: `icon-checkbox-container${type === 'radio' ? ' radio' : ''}`,
-      },
-      children: [
-        inputBlock,
-        {
-          tagName: 'div',
-          props: {
-            className: `ms-icon ${inputBlock.props.checked ? (type === 'radio' ? 'ms-icon-radio' : 'ms-icon-check') : 'ms-icon-uncheck'}`,
-          },
-        },
-      ],
-    };
-
     const liBlock: HtmlStruct = {
       tagName: 'li',
       props: {
@@ -792,7 +779,9 @@ export class MultipleSelectInstance {
           props: { className: labelClasses },
           children: [
             // add icon container when showing radio OR using multiple select
-            isSingleWithoutRadioIcon ? inputBlock : iconContainerBlock,
+            isSingleWithoutRadioIcon
+              ? inputBlock
+              : checkboxIconContainer(inputBlock, selectionIconClass(isChecked, type === 'radio' ? 'radio' : 'check'), type === 'radio'),
             spanLabelBlock,
           ],
         },
@@ -1669,22 +1658,18 @@ export class MultipleSelectInstance {
         const closestLiElm = inputElm.closest('li');
         const iconDivElm = closestLiElm?.querySelector('.icon-checkbox-container div');
         if (closestLiElm) {
-          // determine if it's an optgroup and the group has a partial selection
-          let hasPartialGroupSelected = false;
-          if ('children' in row && (row as OptGroupRowData).children.some(child => child?.selected)) {
-            hasPartialGroupSelected = true;
-          }
           if (row.selected && !closestLiElm.classList.contains('selected')) {
             closestLiElm.classList.add('selected');
             closestLiElm.ariaSelected = 'true';
             if (iconDivElm) {
-              iconDivElm.className = `ms-icon ms-icon-${inputElm.type === 'radio' ? 'radio' : 'check'}`;
+              iconDivElm.className = selectionIconClass(true, inputElm.type === 'radio' ? 'radio' : 'check');
             }
           } else if (!row.selected) {
             closestLiElm.classList.remove('selected');
             closestLiElm.ariaSelected = 'false';
             if (iconDivElm) {
-              iconDivElm.className = `ms-icon ms-icon-${hasPartialGroupSelected ? 'partial-group' : 'uncheck'}`;
+              const partial = 'children' in row && (row as OptGroupRowData).children.some(child => child?.selected);
+              iconDivElm.className = selectionIconClass(false, 'check', partial ? 'partial-group' : undefined);
             }
           }
         }
@@ -1703,10 +1688,7 @@ export class MultipleSelectInstance {
   }
 
   private get selectAllIconClass() {
-    if (this.isAllSelected) {
-      return 'ms-icon ms-icon-check';
-    }
-    return this.isPartiallyAllSelected ? 'ms-icon ms-icon-partial-all' : 'ms-icon ms-icon-uncheck';
+    return selectionIconClass(this.isAllSelected, 'check', this.isPartiallyAllSelected ? 'partial-all' : undefined);
   }
 
   private syncSelectAll() {
