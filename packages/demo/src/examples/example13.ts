@@ -1,7 +1,8 @@
 import DOMPurify from 'dompurify';
-import { type MultipleSelectInstance, multipleSelect } from 'multiple-select-vanilla';
+import { BindingEventService, type MultipleSelectInstance, multipleSelect } from 'multiple-select-vanilla';
 
 export default class Example {
+  private bindings = new BindingEventService();
   createBtnElm?: HTMLButtonElement | null;
   destroyBtnElm?: HTMLButtonElement | null;
   modifyBtnElm?: HTMLButtonElement | null;
@@ -11,9 +12,9 @@ export default class Example {
     this.createBtnElm = document.querySelector('#createBtn');
     this.destroyBtnElm = document.querySelector('#destroyBtn');
     this.modifyBtnElm = document.querySelector('#modifyBtn');
-    this.createBtnElm!.addEventListener('click', this.createMultipleSelect.bind(this));
-    this.destroyBtnElm!.addEventListener('click', this.destroyMultiSelect.bind(this));
-    this.modifyBtnElm!.addEventListener('click', this.modifyData.bind(this));
+    this.bindings.bind(this.createBtnElm!, 'click', this.createMultipleSelect.bind(this));
+    this.bindings.bind(this.destroyBtnElm!, 'click', this.destroyMultiSelect.bind(this));
+    this.bindings.bind(this.modifyBtnElm!, 'click', this.modifyData.bind(this));
   }
 
   createMultipleSelect() {
@@ -98,8 +99,6 @@ export default class Example {
   unmount() {
     // destroy ms instance(s) to avoid DOM leaks
     this.destroyMultiSelect();
-    this.createBtnElm!.removeEventListener('click', this.createMultipleSelect.bind(this));
-    this.destroyBtnElm!.removeEventListener('click', this.destroyMultiSelect.bind(this));
-    this.modifyBtnElm!.removeEventListener('click', this.modifyData.bind(this));
+    this.bindings.dispose();
   }
 }

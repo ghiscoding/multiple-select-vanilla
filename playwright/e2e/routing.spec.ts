@@ -4,6 +4,75 @@ import { expect, test } from '@playwright/test';
 const example02Module = /\/(?:src\/examples\/)?example02(?:\.ts|(?:\.html)?-[^/]+\.js|\.html\?raw)/;
 
 test.describe('SPA routing', () => {
+  for (const route of [
+    {
+      name: 'example13',
+      controls: [
+        ['createBtn', 'click'],
+        ['destroyBtn', 'click'],
+        ['modifyBtn', 'click'],
+      ],
+    },
+    {
+      name: 'methods11',
+      controls: [
+        ['buildBtn', 'click'],
+        ['destroyBtn', 'click'],
+      ],
+    },
+    {
+      name: 'options42',
+      controls: [
+        ['serverdelay', 'keyup'],
+        ['resetlazy', 'click'],
+      ],
+    },
+  ]) {
+    test(`removes ${route.name} control listeners on navigation`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const added = EventTarget.prototype.addEventListener;
+        const removed = EventTarget.prototype.removeEventListener;
+        const bindings: Array<{
+          element: EventTarget;
+          type: string;
+          listener: EventListenerOrEventListenerObject | null;
+          removed: boolean;
+        }> = [];
+        (window as any).demoBindings = bindings;
+        EventTarget.prototype.addEventListener = function (type, listener, options) {
+          bindings.push({ element: this, type, listener, removed: false });
+          added.call(this, type, listener, options);
+        };
+        EventTarget.prototype.removeEventListener = function (type, listener, options) {
+          for (const binding of bindings) {
+            if (binding.element === this && binding.type === type && binding.listener === listener) {
+              binding.removed = true;
+            }
+          }
+          removed.call(this, type, listener, options);
+        };
+      });
+      await page.goto(`#/${route.name}`);
+      for (const [id] of route.controls) {
+        await expect(page.locator(`#${id}`)).toBeVisible();
+      }
+      const captured = await page.evaluate(controls => {
+        const bindings = (window as any).demoBindings;
+        return controls
+          .map(([id, type]) => bindings.filter((binding: any) => binding.element === document.getElementById(id) && binding.type === type))
+          .map((items: any[]) => {
+            (window as any).capturedBindings ??= [];
+            (window as any).capturedBindings.push(...items);
+            return items.length;
+          });
+      }, route.controls);
+      expect(captured).toEqual(route.controls.map(() => 1));
+      await page.locator('#getting-started').click();
+      await expect(page.locator('.bd-title')).toHaveText('Getting Started');
+      expect(await page.evaluate(() => (window as any).capturedBindings.every((binding: any) => binding.removed))).toBe(true);
+    });
+  }
+
   test('loads example modules only after navigation and supports browser history', async ({ page }) => {
     const requests: string[] = [];
     page.on('request', request => requests.push(request.url()));
