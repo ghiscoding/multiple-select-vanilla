@@ -1,6 +1,7 @@
-import { type MultipleSelectInstance, multipleSelect } from 'multiple-select-vanilla';
+import { BindingEventService, type MultipleSelectInstance, multipleSelect } from 'multiple-select-vanilla';
 
 export default class Example {
+  private bindings = new BindingEventService();
   buildBtnElm?: HTMLButtonElement | null;
   destroyBtnElm?: HTMLButtonElement | null;
   ms1?: MultipleSelectInstance | null;
@@ -8,8 +9,8 @@ export default class Example {
   mount() {
     this.buildBtnElm = document.querySelector('#buildBtn');
     this.destroyBtnElm = document.querySelector('#destroyBtn');
-    this.destroyBtnElm!.addEventListener('click', this.destroyMultiSelect.bind(this));
-    this.buildBtnElm!.addEventListener('click', this.createMultipleSelect.bind(this));
+    this.bindings.bind(this.destroyBtnElm!, 'click', this.destroyMultiSelect.bind(this));
+    this.bindings.bind(this.buildBtnElm!, 'click', this.createMultipleSelect.bind(this));
 
     this.ms1 = multipleSelect('select') as MultipleSelectInstance | null;
   }
@@ -26,7 +27,6 @@ export default class Example {
   unmount() {
     // destroy ms instance(s) to avoid DOM leaks
     this.destroyMultiSelect();
-    this.buildBtnElm!.removeEventListener('click', this.destroyMultiSelect.bind(this));
-    this.destroyBtnElm!.removeEventListener('click', this.createMultipleSelect.bind(this));
+    this.bindings.dispose();
   }
 }

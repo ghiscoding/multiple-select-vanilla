@@ -50,4 +50,22 @@ describe('BindingEventService', () => {
     service.unbind(button);
     expect(service.hasBinding(button)).toBe(false);
   });
+
+  it('supports binding new controls after disposal', () => {
+    const firstButton = document.createElement('button');
+    const secondButton = document.createElement('button');
+    const service = new BindingEventService();
+    const first = vi.fn();
+    const second = vi.fn();
+    service.bind(firstButton, 'click', first);
+    service.dispose();
+    service.bind(secondButton, 'click', second);
+    firstButton.click();
+    secondButton.click();
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledOnce();
+    service.dispose();
+    secondButton.click();
+    expect(second).toHaveBeenCalledOnce();
+  });
 });
