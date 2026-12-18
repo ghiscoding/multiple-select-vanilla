@@ -1,0 +1,1 @@
+import{r as e}from"./index-BFqcVdaA.js";var t=class{ms1;mount(){this.ms1=e(`select`),document.querySelector(`#focusBtn`).addEventListener(`click`,()=>{this.ms1?.focus()}),document.querySelector(`#blurBtn`).addEventListener(`click`,()=>{this.ms1?.blur()})}unmount(){this.ms1?.destroy(),this.ms1=void 0}};export{t as default};

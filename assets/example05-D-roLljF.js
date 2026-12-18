@@ -1,0 +1,1 @@
+import{r as e}from"./index-BFqcVdaA.js";var t=class{ms1;mount(){this.ms1=e(`select`)}unmount(){this.ms1?.destroy(),this.ms1=void 0}};export{t as default};

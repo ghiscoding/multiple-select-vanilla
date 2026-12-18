@@ -1,0 +1,1 @@
+import{r as e}from"./index-BFqcVdaA.js";var t=class{ms=[];mount(){this.ms=e(`select`,{classes:`form-control`,classPrefix:`form-control`})}unmount(){this.ms.forEach(e=>e.destroy()),this.ms=[]}};export{t as default};
