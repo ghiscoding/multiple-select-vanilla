@@ -9,6 +9,37 @@ import { cleanupTestDOM, mockScrollIntoView } from './test-helpers.js';
 afterEach(cleanupTestDOM);
 
 describe('multiple select', () => {
+  it('renders boolean selection state for optional and numeric data selections', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const data: CollectionData = [
+      { text: 'A', value: 'a' },
+      { text: 'B', value: 'b' },
+      { text: 'C', value: 'c', selected: 0 },
+      { text: 'D', value: 'd', selected: 1 },
+      { type: 'optgroup', label: 'Group', children: [{ text: 'E', value: 'e' }] },
+    ];
+    const instance = multipleSelect('select', { data }) as MultipleSelectInstance;
+    try {
+      instance.check('a');
+      const drop = instance.getDropElement()!;
+      for (const [key, selected] of [
+        ['option_0', true],
+        ['option_1', false],
+        ['option_2', false],
+        ['option_3', true],
+        ['group_4', false],
+        ['option_4_0', false],
+      ] as const) {
+        const row = drop.querySelector<HTMLElement>(`li[data-key="${key}"]`)!;
+        expect(row.getAttribute('aria-selected')).toBe(String(selected));
+        expect(row.classList.contains('selected')).toBe(selected);
+        expect(row.querySelector<HTMLInputElement>('input')!.checked).toBe(selected);
+      }
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it('updates only changed selection attributes and repairs externally modified icons', () => {
     document.body.innerHTML =
       '<select multiple><option value="a">A</option><option value="b">B</option><option value="c">C</option></select>';
