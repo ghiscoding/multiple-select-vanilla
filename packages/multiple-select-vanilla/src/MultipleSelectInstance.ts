@@ -1653,22 +1653,20 @@ export class MultipleSelectInstance {
   }
 
   private decodeText(value: string | number | boolean, row?: OptionRowData | OptGroupRowData): string {
-    if (typeof value !== 'string') {
+    if (typeof value !== 'string' || !row) {
       return htmlDecode(value);
     }
     if (!/[&<\r\n]/.test(value) && !value.includes('\0')) {
       return value;
     }
 
-    const cached = row && this.decodedText.get(row);
+    const cached = this.decodedText.get(row);
     if (cached?.original === value) {
       return cached.decoded;
     }
 
     const decoded = htmlDecode(value);
-    if (row) {
-      this.decodedText.set(row, { original: value, decoded });
-    }
+    this.decodedText.set(row, { original: value, decoded });
     return decoded;
   }
 
@@ -1690,13 +1688,10 @@ export class MultipleSelectInstance {
     const sl = valueSelects.length;
     let html = null;
 
-    const getSelectOptionHtml = () => {
-      if (this.options.useSelectOptionLabel || this.options.useSelectOptionLabelToHtml) {
-        const labels = valueSelects.join(this.options.displayDelimiter);
-        return labels;
-      }
-      return textSelects.join(this.options.displayDelimiter);
-    };
+    const getSelectOptionHtml = () =>
+      (this.options.useSelectOptionLabel || this.options.useSelectOptionLabelToHtml ? valueSelects : textSelects).join(
+        this.options.displayDelimiter,
+      );
 
     if (spanElm) {
       if (sl === 0) {
