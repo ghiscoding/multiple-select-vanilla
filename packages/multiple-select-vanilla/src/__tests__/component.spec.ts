@@ -1446,6 +1446,35 @@ describe('multiple select', () => {
     }
   });
 
+  it('restores controls and their listeners after refreshing loaded lazy data', async () => {
+    document.body.innerHTML = '<select multiple></select>';
+    mockScrollIntoView(HTMLElement.prototype);
+    const lazyData = vi.fn((resolve: (data: CollectionData) => void) => resolve(['Alpha', 'Beta']));
+    const instance = multipleSelect('select', { lazyData, filter: true, selectAll: true, showOkButton: true }) as MultipleSelectInstance;
+    try {
+      await instance.open(null);
+      instance.close();
+      instance.refresh();
+      await instance.open(null);
+      const drop = instance.getDropElement()!;
+      expect(lazyData).toHaveBeenCalledOnce();
+      expect(drop.querySelectorAll('.ms-search')).toHaveLength(1);
+      expect(drop.querySelectorAll('.ms-select-all')).toHaveLength(1);
+      expect(drop.querySelectorAll('.ms-ok-button')).toHaveLength(1);
+      expect(drop.querySelectorAll('li[data-key]')).toHaveLength(2);
+      const search = drop.querySelector<HTMLInputElement>('.ms-search input')!;
+      search.value = 'Alpha';
+      search.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyA', bubbles: true }));
+      expect(drop.querySelectorAll('li[data-key]')).toHaveLength(1);
+      drop.querySelector<HTMLInputElement>('.ms-select-all input')!.click();
+      expect(instance.getSelects()).toEqual(['Alpha']);
+      drop.querySelector<HTMLButtonElement>('.ms-ok-button')!.click();
+      expect(drop.style.display).toBe('none');
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it('replaces lazy-load errors and displays the default error message', async () => {
     document.body.innerHTML = '<select></select>';
     let rejectData: ((error?: string) => void) | undefined;
