@@ -20,6 +20,6 @@
     "declaration": true,
     "declarationMap": true
   },
-  "exclude": ["node_modules", "**/*.spec.ts"],
+  "exclude": ["node_modules", "**/*.spec.ts", "**/__tests__/**"],
   "include": ["src/**/*", "index.d.ts"]
 }
