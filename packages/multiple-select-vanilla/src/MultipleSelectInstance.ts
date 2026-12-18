@@ -863,6 +863,7 @@ export class MultipleSelectInstance {
     let eligibleRows = 0;
 
     for (const row of this.data || []) {
+      let eligible = true;
       if (isOptGroup(row)) {
         let selectedCount = 0;
         let eligibleCount = 0;
@@ -876,11 +877,12 @@ export class MultipleSelectInstance {
         if (row.children.length) {
           row.selected = !this.options.single && selectedCount && selectedCount === eligibleCount;
         }
+        eligible = eligibleCount > 0;
         selectedTotal += selectedCount;
       } else {
         selectedTotal += row.selected && !row.disabled && row.visible ? 1 : 0;
       }
-      if (!row.disabled && row.visible) {
+      if (!row.disabled && row.visible && eligible) {
         selectedRows += row.selected ? 1 : 0;
         eligibleRows += !row.divider ? 1 : 0;
       }

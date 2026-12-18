@@ -1195,6 +1195,38 @@ describe('multiple select', () => {
     instance.destroy();
   });
 
+  it('ignores groups without eligible children when calculating Select All', () => {
+    document.body.innerHTML = '<select multiple></select>';
+    const onCheckAll = vi.fn();
+    const instance = multipleSelect('select', {
+      data: [
+        { type: 'optgroup', label: 'Disabled', children: [{ text: 'Disabled', value: 'd', disabled: true }] },
+        { type: 'optgroup', label: 'Empty', children: [] },
+        { type: 'optgroup', label: 'Available', children: [{ text: 'Available', value: 'a' }] },
+      ],
+      onCheckAll,
+    }) as MultipleSelectInstance;
+    const selectAll = instance.getDropElement()!.querySelector<HTMLInputElement>('.ms-select-all input')!;
+    try {
+      instance.checkAll();
+      expect(instance.getSelects()).toEqual(['a']);
+      expect(selectAll.checked).toBe(true);
+      expect(selectAll.getAttribute('aria-checked')).toBe('true');
+      expect(selectAll.parentElement!.querySelector('.ms-icon')!.className).toBe('ms-icon ms-icon-check');
+      expect(onCheckAll).toHaveBeenCalledOnce();
+      instance.uncheckAll();
+      expect(selectAll.checked).toBe(false);
+      expect(selectAll.getAttribute('aria-checked')).toBe('false');
+      instance.setData([{ type: 'optgroup', label: 'Disabled', children: [{ text: 'Disabled', value: 'd', disabled: true }] }]);
+      instance.checkAll();
+      expect(selectAll.checked).toBe(false);
+      expect(selectAll.getAttribute('aria-checked')).toBe('false');
+      expect(onCheckAll).toHaveBeenCalledOnce();
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it('reuses normalized option labels across searches and picks up label edits', () => {
     document.body.innerHTML = '<select multiple></select>';
     const data = [
