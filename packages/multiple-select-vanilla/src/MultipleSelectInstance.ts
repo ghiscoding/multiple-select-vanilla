@@ -446,7 +446,7 @@ export class MultipleSelectInstance {
   }
 
   protected initDrop() {
-    this.initList(!this.options.lazyData);
+    this.initList(!this.options.lazyData || this._isLazyLoaded);
     this.update(true);
 
     if (this.options.isOpen) {
