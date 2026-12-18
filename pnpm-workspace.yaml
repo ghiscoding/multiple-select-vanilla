@@ -20,7 +20,6 @@ minimumReleaseAgeExclude:
   # exclude packages that I personally maintain and are safe to use on the same day
   - "@lerna-lite/*"
   - native-copyfiles
-  - tar@8.1.2
 
 overrides:
   http-cache-semantics: ^4.3.0
