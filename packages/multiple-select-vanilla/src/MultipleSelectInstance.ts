@@ -543,12 +543,8 @@ export class MultipleSelectInstance {
   }
 
   protected initListItems(rebindControls = true, buildRows = true): HtmlStruct[] {
-    let offset = 0;
     const rows = buildRows ? this.getListRows() : [];
-
-    if (this.options.selectAll && !this.options.single) {
-      offset = -1;
-    }
+    const offset = this.options.selectAll && !this.options.single ? -1 : 0;
 
     if (this.options.virtualScroll && rows.length > BLOCK_ROWS * CLUSTER_BLOCKS) {
       const dropVisible = this.dropElm && this.dropElm?.style.display !== 'none';
@@ -561,13 +557,8 @@ export class MultipleSelectInstance {
       const updateDataOffset = () => {
         if (this.virtualScroll) {
           this._currentHighlightIndex = 0;
-          this.updateDataStart = this.virtualScroll.dataStart + offset;
+          this.updateDataStart = Math.max(0, this.virtualScroll.dataStart + offset);
           this.updateDataEnd = this.virtualScroll.dataEnd;
-
-          if (this.updateDataStart < 0) {
-            this.updateDataStart = 0;
-            this._currentHighlightIndex = 0;
-          }
           const dataLn = this.updateData.length;
           if (this.updateDataEnd > dataLn) {
             this.updateDataEnd = dataLn;
