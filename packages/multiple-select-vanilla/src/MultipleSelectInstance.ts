@@ -1759,7 +1759,7 @@ export class MultipleSelectInstance {
       const row = this.updateData[i];
       const inputElm = inputs.get(row._key);
       if (inputElm) {
-        const isSelected = row.selected;
+        const isSelected = !!row.selected;
         if (inputElm.checked !== isSelected) {
           inputElm.checked = isSelected;
         }
