@@ -4,6 +4,49 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.2.7](https://github.com/ghiscoding/multiple-select-vanilla/compare/v5.2.6...v5.2.7) (2026-12-18)
+
+### Bug Fixes
+
+* build rows for very large option groups ([#584](https://github.com/ghiscoding/multiple-select-vanilla/issues/584)) ([ac8dff6](https://github.com/ghiscoding/multiple-select-vanilla/commit/ac8dff6639b0140c495ef3461941bce0235bf3aa)) - by @ghiscoding
+* clean up demo control listeners on navigation ([#575](https://github.com/ghiscoding/multiple-select-vanilla/issues/575)) ([287cf79](https://github.com/ghiscoding/multiple-select-vanilla/commit/287cf79c5913a2626a9997beb32b683b8d7dd33f)) - by @ghiscoding
+* compare automatic dropdown widths in rendered pixels ([#595](https://github.com/ghiscoding/multiple-select-vanilla/issues/595)) ([b3fa08f](https://github.com/ghiscoding/multiple-select-vanilla/commit/b3fa08f6096911eacd030b52830e76f9abec81ec)) - by @ghiscoding
+* exclude ineligible groups from Select All state ([#611](https://github.com/ghiscoding/multiple-select-vanilla/issues/611)) ([a3d855f](https://github.com/ghiscoding/multiple-select-vanilla/commit/a3d855f3e71a07fdcc1999bcb6fdb1395397a895)) - by @ghiscoding
+* handle large selected groups in getSelects ([#569](https://github.com/ghiscoding/multiple-select-vanilla/issues/569)) ([04c403b](https://github.com/ghiscoding/multiple-select-vanilla/commit/04c403bcfd9030042ec5e632970f363f7d1f5ee4)) - by @ghiscoding
+* handle optgroup whitespace and sync Select All on setData ([#563](https://github.com/ghiscoding/multiple-select-vanilla/issues/563)) ([397d723](https://github.com/ghiscoding/multiple-select-vanilla/commit/397d723dbe08a13545ff1cfaaa3e5b9894307f36)) - by @ghiscoding
+* ignore stale lazy loading responses after teardown ([#586](https://github.com/ghiscoding/multiple-select-vanilla/issues/586)) ([0e0292a](https://github.com/ghiscoding/multiple-select-vanilla/commit/0e0292a77af8b6e40891b6729e931357506f0b14)) - by @ghiscoding
+* normalize rendered selection state ([#607](https://github.com/ghiscoding/multiple-select-vanilla/issues/607)) ([cc559b5](https://github.com/ghiscoding/multiple-select-vanilla/commit/cc559b5164ad0c4a2fcd899b3aeef48dfc2252b5)) - by @ghiscoding
+* preserve CSS units when setting select widths ([#565](https://github.com/ghiscoding/multiple-select-vanilla/issues/565)) ([a316352](https://github.com/ghiscoding/multiple-select-vanilla/commit/a316352fd38761e32eda8aa0be7e0ad6c8e44f72)) - by @ghiscoding
+* preserve selection and filter state when replacing data ([#585](https://github.com/ghiscoding/multiple-select-vanilla/issues/585)) ([0fb109f](https://github.com/ghiscoding/multiple-select-vanilla/commit/0fb109f7ad80284e6bf263c2626e949d80891511)) - by @ghiscoding
+* release detached search clear icon listeners ([#601](https://github.com/ghiscoding/multiple-select-vanilla/issues/601)) ([9d5377d](https://github.com/ghiscoding/multiple-select-vanilla/commit/9d5377dc23ef67c936d46e0e3b74746bf1c391ec)) - by @ghiscoding
+* repair externally modified selection state ([#603](https://github.com/ghiscoding/multiple-select-vanilla/issues/603)) ([513def0](https://github.com/ghiscoding/multiple-select-vanilla/commit/513def07bd88549050b6e4a18263a447dc7134c6)) - by @ghiscoding
+* restore controls after refreshing lazy data ([#610](https://github.com/ghiscoding/multiple-select-vanilla/issues/610)) ([235f0dc](https://github.com/ghiscoding/multiple-select-vanilla/commit/235f0dcb7d54c10fe9e507aec12168726d4cef3a)) - by @ghiscoding
+* restore keyboard navigation after replacing dropdown data ([#600](https://github.com/ghiscoding/multiple-select-vanilla/issues/600)) ([e911468](https://github.com/ghiscoding/multiple-select-vanilla/commit/e9114688d350dbaf40e3b97e89412761f4fb41f3)) - by @ghiscoding
+* restore native select styles and position on destroy ([#587](https://github.com/ghiscoding/multiple-select-vanilla/issues/587)) ([73dd701](https://github.com/ghiscoding/multiple-select-vanilla/commit/73dd7014510e34d51fba98e3dea8513aad1faa16)) - by @ghiscoding
+* synchronize canceled selections and keyboard interactions ([#588](https://github.com/ghiscoding/multiple-select-vanilla/issues/588)) ([cae98b9](https://github.com/ghiscoding/multiple-select-vanilla/commit/cae98b955fae9b7b1a45b7f19e7e91a8cf881b35)) - by @ghiscoding
+* synchronize filtered virtual rows and keyboard highlights ([#589](https://github.com/ghiscoding/multiple-select-vanilla/issues/589)) ([0b7e293](https://github.com/ghiscoding/multiple-select-vanilla/commit/0b7e2934913d8b85d3c914a1f2d457a1f63e0323)) - by @ghiscoding
+
+### Performance Improvements
+
+* avoid allocations when unbinding one element ([#583](https://github.com/ghiscoding/multiple-select-vanilla/issues/583)) ([49c629d](https://github.com/ghiscoding/multiple-select-vanilla/commit/49c629d15bbe7a6bfec35411b527c0b1c957d7cb)) - by @ghiscoding
+* avoid caching changing selection summaries ([#576](https://github.com/ghiscoding/multiple-select-vanilla/issues/576)) ([ddb0485](https://github.com/ghiscoding/multiple-select-vanilla/commit/ddb04856c51d90c77a3d7cbbdd41e8cbf10ec1ea)) - by @ghiscoding
+* avoid redundant rendering when replacing filtered data ([#602](https://github.com/ghiscoding/multiple-select-vanilla/issues/602)) ([2ebb936](https://github.com/ghiscoding/multiple-select-vanilla/commit/2ebb936fb0573930ed0f4caadb57ce1870bdfe38)) - by @ghiscoding
+* avoid temporary DOM elements in text selection ([#568](https://github.com/ghiscoding/multiple-select-vanilla/issues/568)) ([7cd6bdc](https://github.com/ghiscoding/multiple-select-vanilla/commit/7cd6bdca39b0f6824cd72e680162d58d7f08cec2)) - by @ghiscoding
+* bound the decoded label cache ([#581](https://github.com/ghiscoding/multiple-select-vanilla/issues/581)) ([2ec51e6](https://github.com/ghiscoding/multiple-select-vanilla/commit/2ec51e6059358c0b90ef5b31d73720706ebefc5b)) - by @ghiscoding
+* improve decoded label cache reuse for large datasets ([#590](https://github.com/ghiscoding/multiple-select-vanilla/issues/590)) ([a6b6ccd](https://github.com/ghiscoding/multiple-select-vanilla/commit/a6b6ccda448f562fa65a819b53e90c166e3941ad)) - by @ghiscoding
+* limit virtual scroll scans to available rows ([#582](https://github.com/ghiscoding/multiple-select-vanilla/issues/582)) ([c0d0db2](https://github.com/ghiscoding/multiple-select-vanilla/commit/c0d0db244f7c15c5efa5f6c35905bcf14e6dace2)) - by @ghiscoding
+* reduce DOM reads when sizing dropdowns ([#573](https://github.com/ghiscoding/multiple-select-vanilla/issues/573)) ([2e963b7](https://github.com/ghiscoding/multiple-select-vanilla/commit/2e963b73663603752de21ea28b2f073b535d0853)) - by @ghiscoding
+* reduce redundant selection attribute updates ([#577](https://github.com/ghiscoding/multiple-select-vanilla/issues/577)) ([04981b0](https://github.com/ghiscoding/multiple-select-vanilla/commit/04981b090ab5cc71f9abc50b05534bb33c9d464a)) - by @ghiscoding
+* reduce redundant selection scans and allocations ([#591](https://github.com/ghiscoding/multiple-select-vanilla/issues/591)) ([04c7beb](https://github.com/ghiscoding/multiple-select-vanilla/commit/04c7beb4cbf2878bc76a5dc361f99d393669d1c9)) - by @ghiscoding
+* reduce redundant selection scans during updates ([#604](https://github.com/ghiscoding/multiple-select-vanilla/issues/604)) ([f69605a](https://github.com/ghiscoding/multiple-select-vanilla/commit/f69605ac0ca77f05770b70be87201c8de4c3d672)) - by @ghiscoding
+* reduce virtual row reconstruction and cache allocations ([#592](https://github.com/ghiscoding/multiple-select-vanilla/issues/592)) ([d3bd275](https://github.com/ghiscoding/multiple-select-vanilla/commit/d3bd275e95518aa8d47b2f6e5cc300186232ce11)) - by @ghiscoding
+* retain dropdown listeners when rebuilding option rows ([#571](https://github.com/ghiscoding/multiple-select-vanilla/issues/571)) ([be3fb80](https://github.com/ghiscoding/multiple-select-vanilla/commit/be3fb80701f3b360f25e71091139e9d6d28ffaa3)) - by @ghiscoding
+* reuse normalized labels across filter searches ([#570](https://github.com/ghiscoding/multiple-select-vanilla/issues/570)) ([77e8cdf](https://github.com/ghiscoding/multiple-select-vanilla/commit/77e8cdf9aa12d4012260ba0261c509824e9f75ed)) - by @ghiscoding
+* reuse option lookups during keyboard navigation ([#572](https://github.com/ghiscoding/multiple-select-vanilla/issues/572)) ([56d7706](https://github.com/ghiscoding/multiple-select-vanilla/commit/56d7706840775c2e6d7ecc5eae789d9f267bc14b)) - by @ghiscoding
+* simplify virtual row caching ([#598](https://github.com/ghiscoding/multiple-select-vanilla/issues/598)) ([d9d549d](https://github.com/ghiscoding/multiple-select-vanilla/commit/d9d549dfd78362c166506434a24f52d6b5672fad)) - by @ghiscoding
+* skip textarea decoding for plain option labels ([#562](https://github.com/ghiscoding/multiple-select-vanilla/issues/562)) ([7832ebd](https://github.com/ghiscoding/multiple-select-vanilla/commit/7832ebda0cc9396a497a0c60762f24611c4adaa3)) - by @ghiscoding
+* streamline keyboard navigation lookups ([#605](https://github.com/ghiscoding/multiple-select-vanilla/issues/605)) ([4078b16](https://github.com/ghiscoding/multiple-select-vanilla/commit/4078b16faff82fc7445bc15982cee85b302f49ff)) - by @ghiscoding
+
 ## [5.2.6](https://github.com/ghiscoding/multiple-select-vanilla/compare/v5.2.5...v5.2.6) (2026-11-10)
 
 ### Bug Fixes
