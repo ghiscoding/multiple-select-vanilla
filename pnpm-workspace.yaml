@@ -11,7 +11,7 @@ allowBuilds:
 catalog:
   native-copyfiles: ^2.1.3
   remove-glob: ^1.2.4
-  sass: ^1.109.0
+  sass: ^2.3.0
   typescript: ^7.0.2
 
 minimumReleaseAge: 2880 # 2 days in minutes
